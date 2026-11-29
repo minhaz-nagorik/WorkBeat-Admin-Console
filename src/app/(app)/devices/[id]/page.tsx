@@ -64,7 +64,7 @@ export default function DevicePage() {
           {note && <div className={`notice ${note.ok ? 'ok' : 'warn'}`} role="status">{note.text}</div>}
           <PendingList resource="device" />
 
-          <div className="grid g2">
+          <div className="grid">
             <div className="card stack">
               <h2>Status</h2>
               <div className="row"><StatusPill s={d.status} />{!ended(d) && <Badges d={d} />}</div>

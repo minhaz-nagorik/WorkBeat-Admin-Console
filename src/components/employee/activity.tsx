@@ -180,9 +180,9 @@ function Ranked({ kind, query, all, mono }: { kind: 'apps' | 'websites'; query: 
           <ul className="stack" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
             {r.map((x) => (
               <li key={x.name} className="hbar">
-                <span className={`row ${mono ? 'mono' : ''}`} style={{ gap: 6, flexWrap: 'nowrap', minWidth: 0 }}>
+                <span className={`row ${mono ? 'mono' : ''}`} style={{ gap: 6, flexWrap: 'nowrap', minWidth: 0, alignItems: 'baseline' }}>
                   <span className="dot" style={{ background: CATCOL[x.category] }} aria-hidden="true" />
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={x.name}>{x.name}</span>
+                  <span style={{ overflowWrap: 'anywhere', minWidth: 0 }}>{x.name}</span>
                   <span className="small muted" style={{ flexShrink: 0 }}>{label('category', x.category)}</span>
                 </span>
                 <span className="t" aria-hidden="true"><i style={{ width: `${(x.seconds / max) * 100}%`, background: CATCOL[x.category] }} /></span>
