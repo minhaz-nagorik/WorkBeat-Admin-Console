@@ -10,6 +10,7 @@ import { useMe } from '@/lib/me';
 import { when, full } from '@/lib/time';
 import { clockGap } from '@/lib/format';
 import { PageHead } from '@/lib/use-data';
+import { describeSynthetic } from '@/lib/synthetic';
 
 type Alert = {
   id: string; event_type: string; device_id: string; hostname: string; employee: { id: string; name: string } | null;
@@ -25,17 +26,18 @@ const HELP: Record<string, string> = {
   hosts_modified: 'Another program tried to undo website blocking. WorkBeat put it back.',
   config_changed: 'WorkBeat’s settings on the computer were changed or deleted.',
   clock_tampered: 'The computer’s clock was changed or is wrong, which can hide when work happened.',
-  permission_revoked: 'A Mac permission WorkBeat needs (screen recording or accessibility) was turned off.',
+  permission_revoked: 'A Mac permission WorkBeat needs (screen recording, accessibility or input monitoring) was turned off.',
   duplicate_device_id: 'Two installs reported the same computer. One may be a copied or restored computer.',
+  synthetic_input: 'A program, not a person, moved the mouse or typed, such as a mouse jiggler or a script. That time is not counted as activity. Remote support can raise it too.',
 };
-// config_changed by detail.reason; an unknown or missing reason keeps HELP.config_changed.
+// config_changed by detail.reason (A23; uninstall wording A22); an unknown or missing reason keeps HELP.config_changed.
 const REASON_HELP: Record<string, string> = {
   uninstall_attempt: 'Someone tried to remove WorkBeat without the right uninstall token. Nothing was removed.',
-  uninstalled: 'WorkBeat was removed with the company’s uninstall token. The device now shows as Uninstalled.',
+  uninstalled: 'Someone removed WorkBeat from this computer with your company’s uninstall token. Its seat is free.',
   service_stopped: 'An administrator stopped the WorkBeat service on this computer.',
-  service_deleted: 'The WorkBeat service was deleted from Windows while it was running.',
+  service_deleted: 'The WorkBeat service was removed from this computer while it was running.',
   service_key_changed: 'The WorkBeat service was changed to start a different program.',
-  service_disabled: 'The WorkBeat service was set not to start. WorkBeat switched it back on.',
+  service_disabled: 'WorkBeat was set not to start on this computer. WorkBeat switched it back on.',
   app_removed: 'A WorkBeat program file was deleted from the computer.',
   config_file: 'WorkBeat’s settings file was changed or deleted.',
   store_reset: 'WorkBeat’s local data on the computer was deleted or reset.',
@@ -46,8 +48,8 @@ const REASON_HELP: Record<string, string> = {
 
 function describe(a: Alert, tz: string) {
   const last = a.detail.last_heartbeat_at;
-  const base = a.event_type === 'offline' && typeof last === 'string'
-    ? `Not connected since ${when(last, tz)}.`
+  const base = a.event_type === 'offline' && typeof last === 'string' ? `Not connected since ${when(last, tz)}.`
+    : a.event_type === 'synthetic_input' ? describeSynthetic(a.detail, tz)
     : a.event_type === 'clock_tampered' && clockGap(a.detail.offset_seconds) ? `${clockGap(a.detail.offset_seconds)}. ${HELP.clock_tampered}`
     : REASON_HELP[alertReason(a) ?? ''] ?? HELP[a.event_type] ?? 'Something unusual happened on this computer.';
   return a.repeat_count > 1 ? `${base} Happened ${a.repeat_count} times.` : base;

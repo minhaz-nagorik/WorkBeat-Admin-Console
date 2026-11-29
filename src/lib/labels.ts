@@ -12,10 +12,11 @@ const MAPS = {
     hosts_modified: 'Website blocking changed', offline: 'Computer offline', process_restart: 'WorkBeat was closed',
     permission_revoked: 'Permission turned off', clock_tampered: 'Time changed',
     config_changed: 'WorkBeat settings edited', duplicate_device_id: 'Possible duplicate computer',
+    synthetic_input: 'Activity from software, not a person',
   },
-  // config_changed alerts by detail.reason (the agents send many kinds as one type)
+  // config_changed alerts by detail.reason (A23; the agents send many kinds as one type). Uninstall wording: A22
   configReason: {
-    uninstall_attempt: 'Attempted to uninstall', uninstalled: 'Uninstalled with the token', service_stopped: 'WorkBeat service stopped',
+    uninstall_attempt: 'Uninstall tried without the token', uninstalled: 'Uninstalled with the token', service_stopped: 'WorkBeat service stopped',
     service_deleted: 'WorkBeat service removed', service_key_changed: 'WorkBeat service changed', service_disabled: 'WorkBeat service disabled',
     app_removed: 'WorkBeat file deleted', config_file: 'WorkBeat settings edited', store_reset: 'WorkBeat data deleted',
     browser_policy_changed: 'Browser blocking changed', firewall_filters_removed: 'Website blocking removed', sip_disabled: 'Mac protection turned off',
@@ -27,7 +28,7 @@ const MAPS = {
   helper: { running: 'Running', restarting: 'Restarting', not_running: 'Not running', no_session: 'Nobody signed in' },
   blocking: { applied: 'Working', degraded: 'Partly working', off: 'Off' },
   dropReason: { store_full: 'Storage full', too_old: 'Too old to send', app_sessions: 'App use', url_visits: 'Website visits', activity: 'Activity', idle: 'Idle time', screenshots: 'Screenshots' },
-  macPermission: { screen_recording: 'Screen Recording', accessibility: 'Accessibility', automation: 'Automation' },
+  macPermission: { screen_recording: 'Screen Recording', accessibility: 'Accessibility', automation: 'Automation', input_monitoring: 'Input Monitoring' },
   deviceStatus: { online: 'Online', offline: 'Offline', released: 'Released', uninstalled: 'Uninstalled' },
   badge: { outdated: 'Outdated', permission_pending: 'Permission pending', browser_access_pending: 'Browser access pending', paused: 'Paused', open_alert: 'Open alert' },
   os: { macos: 'macOS', windows: 'Windows' },

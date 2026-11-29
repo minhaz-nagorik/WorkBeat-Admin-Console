@@ -113,7 +113,7 @@ export function EmployeeActivity({ employeeId, tz }: TabProps) {
           {show.summary && prod.data && (
             <div className="grid g4">
               <div className="card stat"><span className="label">Tracked time</span><span className="v">{hm(a.tracked_seconds)}</span><span className="s">idle time included</span>{delta(a.tracked_seconds, pAct.data?.tracked_seconds)}</div>
-              <div className="card stat"><span className="label">Activity</span><span className="v">{ap(a.activity_percent)}</span><span className="s">time with keyboard or mouse use</span>{delta(a.activity_percent, pAct.data?.activity_percent)}</div>
+              <div className="card stat"><span className="label">Activity</span><span className="v">{ap(a.activity_percent)}</span><span className="s">keyboard or mouse use by a person</span>{delta(a.activity_percent, pAct.data?.activity_percent)}</div>
               <ShareCard title="Productive" s={prod.data.productive_seconds} t={prod.data.tracked_seconds} color="var(--prod)" d={delta(prod.data.productive_seconds, pProd.data?.productive_seconds)} />
               <ShareCard title="Unproductive" s={prod.data.unproductive_seconds} t={prod.data.tracked_seconds} color="var(--unprod)" d={delta(prod.data.unproductive_seconds, pProd.data?.unproductive_seconds)} />
             </div>
@@ -123,7 +123,7 @@ export function EmployeeActivity({ employeeId, tz }: TabProps) {
             <div className="card">
               <div className="cardhead"><h2>Activity by hour</h2>{n > 1 && <span className="small muted">Average over the days with data</span>}</div>
               <HourChart hours={a.hours} />
-              <p className="small muted" style={{ marginTop: 8 }}>Each bar is one hour. Its full height is how many minutes the computer was on; the dark part is how many of those minutes the keyboard or mouse was used. What was typed is never recorded.</p>
+              <p className="small muted" style={{ marginTop: 8 }}>Each bar is one hour. Its full height is how many minutes the computer was on; the dark part is how many of those minutes a person used the keyboard or mouse. Input made by software, such as a mouse jiggler, is not counted. What was typed is never recorded.</p>
             </div>
           )}
 

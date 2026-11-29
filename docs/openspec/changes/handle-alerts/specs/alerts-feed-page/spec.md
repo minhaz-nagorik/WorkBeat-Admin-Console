@@ -26,12 +26,12 @@ The page SHALL label `process_restart` "WorkBeat was closed", `hosts_modified` "
 - **THEN** the row reads "Website blocking changed" and "Another program tried to undo website blocking. WorkBeat put it back."
 
 ### Requirement: A settings alert reads by its reason
-<!-- source: A21 · backend `tamper-ingestion` · Windows and Mac agents -->
+<!-- source: A23 · A22 · backend `tamper-ingestion` · Windows and Mac agents -->
 For a `config_changed` alert the page SHALL show the label, help text and colour of its `detail.reason` (uninstall attempt, uninstall with the token, service stopped, removed, changed or disabled, file deleted, settings file, data deleted, browser blocking, website blocking, Mac protection). A missing or unknown reason MUST keep "WorkBeat settings edited". `uninstalled` MUST show as information, not tampering.
 
 #### Scenario: A wrong-token uninstall
 - **WHEN** the feed returns `config_changed` with `detail.reason` `uninstall_attempt`
-- **THEN** the row reads "Attempted to uninstall" and "Someone tried to remove WorkBeat without the right uninstall token. Nothing was removed."
+- **THEN** the row reads "Uninstall tried without the token" and "Someone tried to remove WorkBeat without the right uninstall token. Nothing was removed."
 
 #### Scenario: No reason
 - **WHEN** the feed returns `config_changed` with no known `detail.reason`

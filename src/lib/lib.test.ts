@@ -23,7 +23,7 @@ test('unknown enum shows Other', () => {
 });
 
 test('a config_changed alert reads by its reason, else as settings edited', () => {
-  assert.equal(alertLabel({ event_type: 'config_changed', detail: { reason: 'uninstall_attempt' } }), 'Attempted to uninstall');
+  assert.equal(alertLabel({ event_type: 'config_changed', detail: { reason: 'uninstall_attempt' } }), 'Uninstall tried without the token');
   assert.equal(alertLabel({ event_type: 'config_changed', detail: { reason: 'something_new' } }), 'WorkBeat settings edited');
   assert.equal(alertLabel({ event_type: 'config_changed', detail: {} }), 'WorkBeat settings edited');
   assert.equal(alertLabel({ event_type: 'config_changed', detail: { reason: 'toString' } }), 'WorkBeat settings edited');
@@ -44,6 +44,16 @@ test('navigation follows the role and its permissions', () => {
   assert.ok(can(it, 'employees.edit') && !can(mgr, 'employees.edit') && can(admin, 'employees.edit') && !can(it, 'admin'));
   assert.equal(landing(staff), '/staff/companies');
   assert.equal(landing(it), '/overview');
+});
+
+test('an uninstall reason reads as its own alert (A22), and the Mac reasons by theirs (A23)', () => {
+  const named = (reason: string) => alertLabel({ event_type: 'config_changed', detail: { reason } });
+  assert.equal(named('uninstalled'), 'Uninstalled with the token');
+  assert.equal(named('store_reset'), 'WorkBeat data deleted');
+  assert.equal(named('service_disabled'), 'WorkBeat service disabled');
+  assert.equal(named('sip_disabled'), 'Mac protection turned off');
+  assert.equal(alertLabel({ event_type: 'config_changed' }), 'WorkBeat settings edited');
+  assert.equal(alertLabel({ event_type: 'hosts_modified', detail: { reason: 'uninstalled' } }), 'Website blocking changed');
 });
 
 test('a clock alert reads the gap from offset_seconds', () => {
