@@ -84,6 +84,8 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .g2 { grid-template-columns: repeat(2, minmax(0,1fr)); }
 .g3 { grid-template-columns: repeat(3, minmax(0,1fr)); }
 .g4 { grid-template-columns: repeat(4, minmax(0,1fr)); }
+/* stat row: every card on one line, as narrow as its content allows */
+.gstats { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 .g-wide { grid-template-columns: minmax(0,2fr) minmax(0,1fr); }
 /* main card plus a narrow side card that keeps its own height */
 .g-side { grid-template-columns: minmax(0,1fr) 300px; align-items: start; }
