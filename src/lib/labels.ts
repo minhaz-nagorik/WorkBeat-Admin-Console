@@ -10,7 +10,7 @@ const MAPS = {
   companyStatus: { trial: 'Trial', active: 'Active', suspended: 'Suspended', expired: 'Expired' },
   alert: {
     hosts_modified: 'Website blocking changed', offline: 'Computer offline', process_restart: 'WorkBeat was closed',
-    permission_revoked: 'Permission turned off', clock_tampered: 'Computer clock changed',
+    permission_revoked: 'Permission turned off', clock_tampered: 'Time changed',
     config_changed: 'WorkBeat settings edited', duplicate_device_id: 'Possible duplicate computer',
   },
   // config_changed alerts by detail.reason (the agents send many kinds as one type)

@@ -19,7 +19,7 @@ The Alerts page SHALL call `GET /v1/alerts` and show one table row per event, ne
 
 ### Requirement: Alert types read in plain language
 <!-- source: A4 · D24 · backend `tamper-ingestion` · Prototype "Alerts" -->
-The page SHALL label `process_restart` "WorkBeat was closed", `hosts_modified` "Website blocking changed", `config_changed` "WorkBeat settings edited", `clock_tampered` "Computer clock changed", `permission_revoked` "Permission turned off" and `duplicate_device_id` "Possible duplicate computer". No technical term (hosts file, heartbeat, watchdog, enum value) MUST appear in a label or description.
+The page SHALL label `process_restart` "WorkBeat was closed", `hosts_modified` "Website blocking changed", `config_changed` "WorkBeat settings edited", `clock_tampered` "Time changed", `permission_revoked` "Permission turned off" and `duplicate_device_id` "Possible duplicate computer". No technical term (hosts file, heartbeat, watchdog, enum value) MUST appear in a label or description.
 
 #### Scenario: A hosts file event
 - **WHEN** the feed returns `hosts_modified`
@@ -42,7 +42,7 @@ For a `config_changed` alert the page SHALL show the label, help text and colour
 The toolbar SHALL offer a search box sent as `q` (up to 100 characters; text matching a type label also selects that `type`), an alert-type dropdown ("All alerts" and each type with its count from the response's `counts`) and a state filter Open / Resolved / All defaulting to Open, sent as `type` and `state` to `GET /v1/alerts`. Opened from an employee page, it MUST also send `employee_id` and show a removable "Person" chip. Rows come from `items`; more load through `next_cursor`. A filter change MUST restart at page one.
 
 #### Scenario: Only clock alerts
-- **WHEN** the user picks "Computer clock changed (5)" in the type dropdown
+- **WHEN** the user picks "Time changed (5)" in the type dropdown
 - **THEN** the page calls `GET /v1/alerts?type=clock_tampered&state=open` and shows only those rows
 
 #### Scenario: Opened from an employee page

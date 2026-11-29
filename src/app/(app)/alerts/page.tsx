@@ -8,6 +8,7 @@ import { alertLabel, alertReason, options } from '@/lib/labels';
 import { alertSev } from '@/components/reports/kit';
 import { useMe } from '@/lib/me';
 import { when, full } from '@/lib/time';
+import { clockGap } from '@/lib/format';
 import { PageHead } from '@/lib/use-data';
 
 type Alert = {
@@ -23,7 +24,7 @@ const HELP: Record<string, string> = {
   process_restart: 'Someone or something shut WorkBeat down. It restarted itself.',
   hosts_modified: 'Another program tried to undo website blocking. WorkBeat put it back.',
   config_changed: 'WorkBeat’s settings on the computer were changed or deleted.',
-  clock_tampered: 'The computer’s clock was set back, which can hide when work happened.',
+  clock_tampered: 'The computer’s clock was changed or is wrong, which can hide when work happened.',
   permission_revoked: 'A Mac permission WorkBeat needs (screen recording or accessibility) was turned off.',
   duplicate_device_id: 'Two installs reported the same computer. One may be a copied or restored computer.',
 };
@@ -46,7 +47,9 @@ const REASON_HELP: Record<string, string> = {
 function describe(a: Alert, tz: string) {
   const last = a.detail.last_heartbeat_at;
   const base = a.event_type === 'offline' && typeof last === 'string'
-    ? `Not connected since ${when(last, tz)}.` : REASON_HELP[alertReason(a) ?? ''] ?? HELP[a.event_type] ?? 'Something unusual happened on this computer.';
+    ? `Not connected since ${when(last, tz)}.`
+    : a.event_type === 'clock_tampered' && clockGap(a.detail.offset_seconds) ? `${clockGap(a.detail.offset_seconds)}. ${HELP.clock_tampered}`
+    : REASON_HELP[alertReason(a) ?? ''] ?? HELP[a.event_type] ?? 'Something unusual happened on this computer.';
   return a.repeat_count > 1 ? `${base} Happened ${a.repeat_count} times.` : base;
 }
 

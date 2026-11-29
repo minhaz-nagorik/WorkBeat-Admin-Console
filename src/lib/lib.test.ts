@@ -5,6 +5,7 @@ import { when, dayKey, startOfToday } from './time.ts';
 import { alertLabel, label } from './labels.ts';
 import { allowed, can, landing } from './nav.ts';
 import type { Perm } from './types.ts';
+import { clockGap } from './format.ts';
 
 const now = new Date('2026-11-16T05:00:00Z'); // 11:00 in Dhaka
 
@@ -43,4 +44,12 @@ test('navigation follows the role and its permissions', () => {
   assert.ok(can(it, 'employees.edit') && !can(mgr, 'employees.edit') && can(admin, 'employees.edit') && !can(it, 'admin'));
   assert.equal(landing(staff), '/staff/companies');
   assert.equal(landing(it), '/overview');
+});
+
+test('a clock alert reads the gap from offset_seconds', () => {
+  assert.equal(clockGap(3720), 'PC clock 1 h 2 min ahead');
+  assert.equal(clockGap(-600), 'PC clock 10 min behind');
+  assert.equal(clockGap(7200), 'PC clock 2 h ahead');
+  assert.equal(clockGap(undefined), null); // Mac clock alerts carry step_seconds instead
+  assert.equal(label('alert', 'clock_tampered'), 'Time changed');
 });
