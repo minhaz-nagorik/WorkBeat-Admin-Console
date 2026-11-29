@@ -4,7 +4,7 @@ export { toCsv };
 import Link from 'next/link';
 import { useData } from '@/lib/use-data';
 import { hm } from '@/lib/format';
-import { label } from '@/lib/labels';
+import { label, alertTitle } from '@/lib/labels';
 import { dayKey, when, full } from '@/lib/time';
 
 // Company days are YYYY-MM-DD keys (A9). Arithmetic on them runs in UTC so no browser zone leaks in.
@@ -143,7 +143,7 @@ export function HourChart({ hours }: { hours: Hour[] }) {
 }
 
 // ---- alerts (same labels and columns as the Alerts page) ----
-export type Alert = { id: string; event_type: string; hostname: string; employee: { id: string; name: string } | null; repeat_count: number; occurred_at: string; resolved_at: string | null };
+export type Alert = { id: string; event_type: string; detail?: Record<string, unknown>; hostname: string; employee: { id: string; name: string } | null; repeat_count: number; occurred_at: string; resolved_at: string | null };
 export function AlertTable({ items, tz, empty, linkPeople }: { items: Alert[]; tz: string; empty: string; linkPeople: boolean }) {
   if (!items.length) return <p className="muted small">{empty}</p>;
   return (
@@ -152,7 +152,7 @@ export function AlertTable({ items, tz, empty, linkPeople }: { items: Alert[]; t
       <tbody>{items.map((a) => (
         <tr key={a.id}>
           <td className="small" title={full(a.occurred_at, tz)}>{when(a.occurred_at, tz)}</td>
-          <td><span className={`pill ${a.event_type === 'offline' ? 'p-warn' : a.event_type === 'permission_revoked' ? 'p-info' : 'p-bad'}`}>{label('alert', a.event_type)}</span>
+          <td><span className={`pill ${a.event_type === 'offline' ? 'p-warn' : a.event_type === 'permission_revoked' ? 'p-info' : 'p-bad'}`}>{alertTitle(a.event_type, a.detail)}</span>
             {a.repeat_count > 1 && <span className="small muted"> ×{a.repeat_count}</span>}{a.resolved_at && <span className="small muted"> · Resolved</span>}</td>
           <td>{!a.employee ? <span className="muted">—</span> : linkPeople ? <Link href={`/employees/${a.employee.id}`}>{a.employee.name}</Link> : a.employee.name}</td>
           <td className="mono small">{a.hostname}</td>

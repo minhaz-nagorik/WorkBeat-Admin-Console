@@ -36,3 +36,12 @@ test('navigation follows the role and its permissions', () => {
   assert.equal(landing(staff), '/staff/companies');
   assert.equal(landing(it), '/overview');
 });
+
+test('an uninstall reason reads as its own alert; other config changes keep the type label', async () => {
+  const { alertTitle } = await import('./labels.ts');
+  assert.equal(alertTitle('config_changed', { reason: 'uninstalled' }), 'Uninstalled with the token');
+  assert.equal(alertTitle('config_changed', { reason: 'uninstall_attempt' }), 'Uninstall tried without the token');
+  assert.equal(alertTitle('config_changed', { reason: 'store_reset' }), 'WorkBeat settings edited');
+  assert.equal(alertTitle('config_changed'), 'WorkBeat settings edited');
+  assert.equal(alertTitle('hosts_modified', { reason: 'uninstalled' }), 'Website blocking changed');
+});

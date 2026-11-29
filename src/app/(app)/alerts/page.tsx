@@ -4,7 +4,7 @@ import { isPending, PendingList, SENT } from '@/components/pending';
 import { use, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { call, message, usePoll } from '@/lib/client';
-import { label, options } from '@/lib/labels';
+import { alertTitle, options } from '@/lib/labels';
 import { useMe } from '@/lib/me';
 import { when, full } from '@/lib/time';
 import { PageHead } from '@/lib/use-data';
@@ -28,12 +28,18 @@ const HELP: Record<string, string> = {
   duplicate_device_id: 'Two installs reported the same computer. One may be a copied or restored computer.',
   synthetic_input: 'A program, not a person, moved the mouse or typed, such as a mouse jiggler or a script. That time is not counted as activity. Remote support can raise it too.',
 };
+// config_changed reasons with their own description (A22).
+const REASON_HELP: Record<string, string> = {
+  uninstalled: 'Someone removed WorkBeat from this computer with your company’s uninstall token. Its seat is free.',
+  uninstall_attempt: 'Someone tried to remove WorkBeat without the right uninstall token. Nothing was removed.',
+};
 const SEV = (t: string) => (t === 'offline' ? 'p-warn' : t === 'permission_revoked' ? 'p-info' : 'p-bad');
 
 function describe(a: Alert, tz: string) {
   const last = a.detail.last_heartbeat_at;
   const base = a.event_type === 'offline' && typeof last === 'string' ? `Not connected since ${when(last, tz)}.`
     : a.event_type === 'synthetic_input' ? describeSynthetic(a.detail, tz)
+    : a.event_type === 'config_changed' && typeof a.detail.reason === 'string' && REASON_HELP[a.detail.reason] ? REASON_HELP[a.detail.reason]
     : HELP[a.event_type] ?? 'Something unusual happened on this computer.';
   return a.repeat_count > 1 ? `${base} Happened ${a.repeat_count} times.` : base;
 }
@@ -162,7 +168,7 @@ export default function Alerts({ searchParams }: { searchParams: Promise<{ emplo
                   : rows.map((a) => (
                     <tr key={a.id}>
                       <td className="small muted" style={{ whiteSpace: 'nowrap' }} title={full(a.occurred_at, me.tz)}>{when(a.occurred_at, me.tz)}</td>
-                      <td><span className={`pill ${SEV(a.event_type)}`}>{label('alert', a.event_type)}</span></td>
+                      <td><span className={`pill ${SEV(a.event_type)}`}>{alertTitle(a.event_type, a.detail)}</span></td>
                       <td>{!a.employee ? <span className="muted">—</span>
                         : <Link href={`/employees/${a.employee.id}`}>{a.employee.name}</Link>}</td>
                       <td className="small mono">{a.hostname}</td>

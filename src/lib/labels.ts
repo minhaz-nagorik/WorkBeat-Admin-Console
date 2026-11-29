@@ -14,6 +14,8 @@ const MAPS = {
     config_changed: 'WorkBeat settings edited', duplicate_device_id: 'Possible duplicate computer',
     synthetic_input: 'Activity from software, not a person',
   },
+  // config_changed reasons that are their own alert to a person (A22): the agents' uninstall.
+  alertReason: { uninstalled: 'Uninstalled with the token', uninstall_attempt: 'Uninstall tried without the token' },
   // devices
   setupStep: { download_downloader: 'Download WorkBeat Setup', copy_license_key: 'Copy the licence key', install_first_device: 'Install the first device', first_device_seen: 'First device seen' },
   grant: { granted: 'Allowed', pending: 'Waiting for the employee', denied: 'Not allowed', unreadable: "Can't read" },
@@ -55,6 +57,13 @@ export type LabelKind = keyof typeof MAPS;
 
 export function label(kind: LabelKind, value: string | null | undefined): string {
   return (MAPS[kind] as Record<string, string>)[value ?? ''] ?? 'Other';
+}
+
+/** An alert's title: a `config_changed` uninstall reason reads as its own alert (A22), else the type. */
+export function alertTitle(type: string, detail?: Record<string, unknown> | null): string {
+  const reason = detail?.reason;
+  if (type === 'config_changed' && typeof reason === 'string' && reason in MAPS.alertReason) return label('alertReason', reason);
+  return label('alert', type);
 }
 
 /** [value, label] pairs of a map, for selects and filters. */
