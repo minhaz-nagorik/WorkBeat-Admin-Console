@@ -12,6 +12,7 @@ const MAPS = {
     hosts_modified: 'Website blocking changed', offline: 'Computer offline', process_restart: 'WorkBeat was closed',
     permission_revoked: 'Permission turned off', clock_tampered: 'Computer clock changed',
     config_changed: 'WorkBeat settings edited', duplicate_device_id: 'Possible duplicate computer',
+    synthetic_input: 'Activity from software, not a person',
   },
   // devices
   setupStep: { download_downloader: 'Download WorkBeat Setup', copy_license_key: 'Copy the licence key', install_first_device: 'Install the first device', first_device_seen: 'First device seen' },
@@ -20,7 +21,7 @@ const MAPS = {
   helper: { running: 'Running', restarting: 'Restarting', not_running: 'Not running', no_session: 'Nobody signed in' },
   blocking: { applied: 'Working', degraded: 'Partly working', off: 'Off' },
   dropReason: { store_full: 'Storage full', too_old: 'Too old to send', app_sessions: 'App use', url_visits: 'Website visits', activity: 'Activity', idle: 'Idle time', screenshots: 'Screenshots' },
-  macPermission: { screen_recording: 'Screen Recording', accessibility: 'Accessibility', automation: 'Automation' },
+  macPermission: { screen_recording: 'Screen Recording', accessibility: 'Accessibility', automation: 'Automation', input_monitoring: 'Input Monitoring' },
   deviceStatus: { online: 'Online', offline: 'Offline', released: 'Released', uninstalled: 'Uninstalled' },
   badge: { outdated: 'Outdated', permission_pending: 'Permission pending', browser_access_pending: 'Browser access pending', paused: 'Paused', open_alert: 'Open alert' },
   os: { macos: 'macOS', windows: 'Windows' },

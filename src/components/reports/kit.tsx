@@ -127,7 +127,7 @@ export function HourChart({ hours }: { hours: Hour[] }) {
         </div>
       </div>
       <div className="legend" style={{ marginTop: 8 }}>
-        <span><i style={{ background: 'var(--accent)' }} />Active: keyboard or mouse used</span>
+        <span><i style={{ background: 'var(--accent)' }} />Active: keyboard or mouse used by a person</span>
         <span><i style={{ background: 'var(--accent-soft)' }} />Computer on, no input (idle)</span>
         <span>Busiest hour: <b>{p2(best.hour)}:00</b>, {hm(act(best))} active</span>
       </div>
