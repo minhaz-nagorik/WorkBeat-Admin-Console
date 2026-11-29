@@ -6,7 +6,7 @@ import { useMe } from '@/lib/me';
 import { Loaded, PageHead, useData, useRefresh } from '@/lib/use-data';
 import { hm } from '@/lib/format';
 import { SetupChecklist, RolloutCard } from '@/components/deploy';
-import { AlertTable, ap, clock, presetRange, RangePicker, rangeLabel, SplitBar, SplitLegend, type Alert, type Range } from '@/components/reports/kit';
+import { AlertTable, ap, clock, presetRange, RangePicker, rangeLabel, SplitDonut, type Alert, type Range } from '@/components/reports/kit';
 
 type Dash = {
   devices: { online: number; offline: number; open_alert: number };
@@ -41,7 +41,7 @@ export default function Overview() {
       {it && <SetupChecklist refresh={tick} />}
       <Loaded s={dash} rows={4}>{(d) => (
         <>
-          <div className="grid g4">
+          <div className="grid gstats">
             <Stat q="status=online" title="Online now" v={d.devices.online} sub={`of ${d.devices.online + d.devices.offline} computers`} link={can(me, 'devices.view')} />
             <Stat q="status=offline" title="Offline" v={d.devices.offline} sub="not heard from in 15 minutes" link={can(me, 'devices.view')} />
             <Stat q="badge=open_alert" title="Open alerts" v={d.devices.open_alert} sub="computers to review" link={can(me, 'devices.view')} bad />
@@ -50,7 +50,7 @@ export default function Overview() {
               <div className="card stat"><span className="label">Tracked today</span><span className="v">{hm(d.today.tracked_seconds)}</span><span className="s">{ap(d.today.activity_percent)} activity</span></div>
             )}
           </div>
-          <div className="grid g-wide" style={{ alignItems: 'start' }}>
+          <div className="grid g-wide">
             {d.alerts && (
               <div className="card">
                 <div className="cardhead"><h2>Recent alerts</h2><Link href="/alerts" className="small">View all</Link></div>
@@ -96,7 +96,7 @@ function SplitCard({ tz, admin, refresh }: { tz: string; admin: boolean; refresh
       <Loaded s={prod} rows={2}>{(p) => (
         <>
           <p className="small muted">{rangeLabel(p.from, p.to)}</p>
-          {p.tracked_seconds ? <><SplitBar s={p} /><SplitLegend s={p} /></> : <p className="muted">No tracked time in this range yet. Time shows here once computers with WorkBeat report activity.</p>}
+          <SplitDonut s={p} empty={<p className="muted">No tracked time in this range yet. Time shows here once computers with WorkBeat report activity.</p>} />
         </>
       )}</Loaded>
     </div>

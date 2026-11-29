@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { when, dayKey, startOfToday } from './time.ts';
-import { label } from './labels.ts';
+import { alertLabel, label } from './labels.ts';
 import { allowed, can, landing } from './nav.ts';
 import type { Perm } from './types.ts';
 
@@ -21,6 +21,14 @@ test('unknown enum shows Other', () => {
   assert.equal(label('alert', 'brand_new_type'), 'Other');
 });
 
+test('a config_changed alert reads by its reason, else as settings edited', () => {
+  assert.equal(alertLabel({ event_type: 'config_changed', detail: { reason: 'uninstall_attempt' } }), 'Uninstall tried without the token');
+  assert.equal(alertLabel({ event_type: 'config_changed', detail: { reason: 'something_new' } }), 'WorkBeat settings edited');
+  assert.equal(alertLabel({ event_type: 'config_changed', detail: {} }), 'WorkBeat settings edited');
+  assert.equal(alertLabel({ event_type: 'config_changed', detail: { reason: 'toString' } }), 'WorkBeat settings edited');
+  assert.equal(alertLabel({ event_type: 'hosts_modified', detail: { reason: 'uninstall_attempt' } }), 'Website blocking changed');
+});
+
 test('navigation follows the role and its permissions', () => {
   const admin = { role: 'company_admin' as const }, staff = { role: 'super_admin' as const };
   const mgr = { role: 'member' as const, permissions: ['reports', 'employees.view', 'alerts.view', 'policy.view'] as Perm[] };
@@ -37,11 +45,12 @@ test('navigation follows the role and its permissions', () => {
   assert.equal(landing(it), '/overview');
 });
 
-test('an uninstall reason reads as its own alert; other config changes keep the type label', async () => {
-  const { alertTitle } = await import('./labels.ts');
-  assert.equal(alertTitle('config_changed', { reason: 'uninstalled' }), 'Uninstalled with the token');
-  assert.equal(alertTitle('config_changed', { reason: 'uninstall_attempt' }), 'Uninstall tried without the token');
-  assert.equal(alertTitle('config_changed', { reason: 'store_reset' }), 'WorkBeat settings edited');
-  assert.equal(alertTitle('config_changed'), 'WorkBeat settings edited');
-  assert.equal(alertTitle('hosts_modified', { reason: 'uninstalled' }), 'Website blocking changed');
+test('an uninstall reason reads as its own alert (A22), and the Mac reasons by theirs (A23)', () => {
+  const named = (reason: string) => alertLabel({ event_type: 'config_changed', detail: { reason } });
+  assert.equal(named('uninstalled'), 'Uninstalled with the token');
+  assert.equal(named('store_reset'), 'WorkBeat data deleted');
+  assert.equal(named('service_disabled'), 'WorkBeat service disabled');
+  assert.equal(named('sip_disabled'), 'Mac protection turned off');
+  assert.equal(alertLabel({ event_type: 'config_changed' }), 'WorkBeat settings edited');
+  assert.equal(alertLabel({ event_type: 'hosts_modified', detail: { reason: 'uninstalled' } }), 'Website blocking changed');
 });

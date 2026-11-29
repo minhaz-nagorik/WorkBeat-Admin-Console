@@ -14,8 +14,13 @@ const MAPS = {
     config_changed: 'WorkBeat settings edited', duplicate_device_id: 'Possible duplicate computer',
     synthetic_input: 'Activity from software, not a person',
   },
-  // config_changed reasons that are their own alert to a person (A22): the agents' uninstall.
-  alertReason: { uninstalled: 'Uninstalled with the token', uninstall_attempt: 'Uninstall tried without the token' },
+  // config_changed alerts by detail.reason (A23; the agents send many kinds as one type). Uninstall wording: A22
+  configReason: {
+    uninstall_attempt: 'Uninstall tried without the token', uninstalled: 'Uninstalled with the token', service_stopped: 'WorkBeat service stopped',
+    service_deleted: 'WorkBeat service removed', service_key_changed: 'WorkBeat service changed', service_disabled: 'WorkBeat service disabled',
+    app_removed: 'WorkBeat file deleted', config_file: 'WorkBeat settings edited', store_reset: 'WorkBeat data deleted',
+    browser_policy_changed: 'Browser blocking changed', firewall_filters_removed: 'Website blocking removed', sip_disabled: 'Mac protection turned off',
+  },
   // devices
   setupStep: { download_downloader: 'Download WorkBeat Setup', copy_license_key: 'Copy the licence key', install_first_device: 'Install the first device', first_device_seen: 'First device seen' },
   grant: { granted: 'Allowed', pending: 'Waiting for the employee', denied: 'Not allowed', unreadable: "Can't read" },
@@ -59,12 +64,17 @@ export function label(kind: LabelKind, value: string | null | undefined): string
   return (MAPS[kind] as Record<string, string>)[value ?? ''] ?? 'Other';
 }
 
-/** An alert's title: a `config_changed` uninstall reason reads as its own alert (A22), else the type. */
-export function alertTitle(type: string, detail?: Record<string, unknown> | null): string {
-  const reason = detail?.reason;
-  if (type === 'config_changed' && typeof reason === 'string' && reason in MAPS.alertReason) return label('alertReason', reason);
-  return label('alert', type);
-}
-
 /** [value, label] pairs of a map, for selects and filters. */
 export const options = (kind: LabelKind) => Object.entries(MAPS[kind]) as [string, string][];
+
+/** The known detail.reason of a config_changed alert, else null (no reason, unknown reason or another type). */
+export function alertReason(a: { event_type: string; detail?: Record<string, unknown> | null }): string | null {
+  const r = a.event_type === 'config_changed' ? a.detail?.reason : null;
+  return typeof r === 'string' && Object.hasOwn(MAPS.configReason, r) ? r : null;
+}
+
+/** An alert's name: its reason for config_changed when known, else its type. */
+export const alertLabel = (a: { event_type: string; detail?: Record<string, unknown> | null }) => {
+  const r = alertReason(a);
+  return r ? label('configReason', r) : label('alert', a.event_type);
+};

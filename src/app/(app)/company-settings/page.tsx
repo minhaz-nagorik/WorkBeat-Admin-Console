@@ -11,9 +11,9 @@ import { Loaded, PageHead, useData } from '@/lib/use-data';
 import { useMe } from '@/lib/me';
 import { label } from '@/lib/labels';
 import { Combo, Field } from '@/components/form';
-import { ConfirmButton } from '@/components/confirm';
+import { ConfirmButton, Modal } from '@/components/confirm';
 
-type Settings = { idle_threshold_seconds: number; timezone: string };
+type Settings = { idle_threshold_seconds: number; timezone: string; slack_webhook_set: boolean };
 
 export default function CompanySettings() {
   const me = useMe();
@@ -24,6 +24,7 @@ export default function CompanySettings() {
       <div className="grid g2">
         <Loaded s={settings} rows={3}>{(s) => <CompanyForm s={s} onSaved={(d) => settings.set(() => d)} />}</Loaded>
         <DomainCard />
+        <Loaded s={settings} rows={2}>{(s) => <SlackCard set={s.slack_webhook_set} onSaved={(d) => settings.set(() => d)} />}</Loaded>
       </div>
     </>
   );
@@ -97,7 +98,7 @@ function DomainCard() {
     const r = await call<Domain>('PUT', '/v1/company/custom-domain', { domain: value.trim() });
     setBusy(false);
     if (r.ok) { setValue(''); return d.set(() => r.data); }
-    if (r.status === 422) return setErr({ domain: 'Enter a domain you own, such as monitor.yourcompany.com. A workbeat.io address cannot be used.' });
+    if (r.status === 422) return setErr({ domain: 'Enter a domain you own, such as monitor.yourcompany.com. A tryworkbeat.com address cannot be used.' });
     if (r.status === 409) return setErr({ domain: 'Another company already uses this domain.' });
     setErr({ form: message(r.status, r.err.code) });
   }
@@ -146,6 +147,65 @@ function DomainCard() {
           hint={dom ? 'A new domain replaces the current one and needs WorkBeat approval again.' : 'Your team can open the dashboard at this address once WorkBeat approves it.'} />
         {err.form && <div className="err" role="alert">{err.form}</div>}
         <div className="row"><button className="btn pri" disabled={busy}>{busy ? 'Saving…' : dom ? 'Change domain' : 'Add domain'}</button></div>
+      </form>
+    </div>
+  );
+}
+
+// Tamper alerts also go to a Slack channel through its incoming-webhook URL (slack-alerts). The API never returns the URL.
+const SLACK_HINT = 'In Slack, add the Incoming Webhooks app to the channel and paste the URL it gives you. It starts with https://hooks.slack.com/services/.';
+
+function SlackCard({ set, onSaved }: { set: boolean; onSaved: (d: Settings) => void }) {
+  const [value, setValue] = useState('');
+  const [err, setErr] = useState<{ url?: string; form?: string }>({});
+  const [busy, setBusy] = useState(false);
+  const [help, setHelp] = useState(false);
+
+  async function save(url: string | null) {
+    setBusy(true); setErr({});
+    const r = await call<Settings>('PATCH', '/v1/company/settings', { slack_webhook_url: url });
+    setBusy(false);
+    if (isPending(r)) return setErr({ form: SENT });
+    if (r.ok) { setValue(''); return onSaved(r.data); }
+    setErr(r.status === 422 ? { url: SLACK_HINT } : { form: message(r.status, r.err.code) });
+  }
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!value.trim().startsWith('https://hooks.slack.com/services/')) return setErr({ url: SLACK_HINT });
+    void save(value.trim());
+  }
+
+  return (
+    <div className="card stack">
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h2>Slack alerts</h2>
+        <button type="button" className="iconbtn" aria-label="How to get a webhook URL" title="How to get a webhook URL" onClick={() => setHelp(true)}>?</button>
+      </div>
+      <Modal title="How to get a Slack webhook URL" open={help} onClose={() => setHelp(false)}>
+        <ol className="stack" style={{ paddingLeft: 20, margin: 0 }}>
+          <li>Open <a href="https://api.slack.com/apps" target="_blank" rel="noopener noreferrer">api.slack.com/apps</a> and sign in to your Slack workspace.</li>
+          <li>Pick an app you already have, or press <b>Create New App</b>, choose <b>From scratch</b>, name it (for example WorkBeat) and pick your workspace.</li>
+          <li>In the menu on the left, under <b>Features</b>, open <b>Incoming Webhooks</b> and switch <b>Activate Incoming Webhooks</b> on.</li>
+          <li>Press <b>Add New Webhook</b>, pick the channel for alerts and press <b>Allow</b>. For a private channel you must be a member. If Slack asks for approval, a workspace admin approves it first.</li>
+          <li>Back on the Incoming Webhooks page, find the channel under <b>Webhook URLs for Your Workspace</b> and press <b>Copy</b>.</li>
+          <li>Paste the URL here and press <b>Connect</b>.</li>
+        </ol>
+        <p className="small muted">Keep the URL private: anyone who has it can post to the channel. Alerts show in Slack under the app&apos;s name.</p>
+        <div className="mf"><button type="button" className="btn pri" onClick={() => setHelp(false)}>Got it</button></div>
+      </Modal>
+      <p className="small">Alerts are posted to a Slack channel as well as emailed, for the same alert types and at the same times.</p>
+      {set && (
+        <div className="row">
+          <span className="pill p-ok">Connected</span>
+          <ConfirmButton label="Disconnect" action="Disconnect"
+            question="Disconnect Slack? Alerts stop going to the channel. Emails are not affected." onConfirm={() => save(null)} />
+        </div>
+      )}
+      <form method="post" className="stack" onSubmit={submit} noValidate>
+        <Field id="co-slack" label={set ? 'Use a different webhook URL' : 'Webhook URL'} value={value} error={err.url} maxLength={500}
+          type="password" autoComplete="off" placeholder="https://hooks.slack.com/services/…" onChange={(e) => setValue(e.target.value)} hint={SLACK_HINT} />
+        {err.form && <div className="err" role="alert">{err.form}</div>}
+        <div className="row"><button className="btn pri" disabled={busy}>{busy ? 'Saving…' : set ? 'Change' : 'Connect'}</button></div>
       </form>
     </div>
   );
