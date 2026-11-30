@@ -40,6 +40,7 @@ const MAPS = {
     email_exists: 'An employee with this email already exists', manager_unknown: 'Manager email is not a manager in your company',
     email_archived: 'This person was removed earlier: restore them from Show removed employees',
   },
+  companyPauseReason: { public_holiday: 'Public holiday', company_event: 'Company event', office_closure: 'Office closure', other: 'Other' },
   pauseState: { scheduled: 'Scheduled', active: 'Active now', ended: 'Ended', cancelled: 'Cancelled' },
   interval: { 0: 'Off', 600: 'Every 10 minutes', 1800: 'Every 30 minutes', 3600: 'Every 60 minutes' },
   // reports
