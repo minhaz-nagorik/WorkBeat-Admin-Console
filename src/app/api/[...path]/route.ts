@@ -25,7 +25,7 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   }
 
   const out = new Headers();
-  for (const h of ['content-type', 'retry-after', 'content-disposition']) { const v = res.headers.get(h); if (v) out.set(h, v); }
+  for (const h of ['content-type', 'retry-after', 'content-disposition', 'cache-control']) { const v = res.headers.get(h); if (v) out.set(h, v); }
 
   if (SESSION_ROUTES.has(path) && res.ok) {
     const body = await res.json(); // { data: { token?, expires_at, ... } } (backend api-envelope)
