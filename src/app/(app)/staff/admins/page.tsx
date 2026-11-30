@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { isPending } from '@/components/pending';
 import { call, message } from '@/lib/client';
 import { Loaded, PageHead, useData } from '@/lib/use-data';
 import { dateOnly } from '@/lib/time';
@@ -65,6 +66,7 @@ function ResetDialog({ a, onClose }: { a: Admin | null; onClose: () => void }) {
     setBusy(true); setErr(null);
     const r = await call<{ temporary_password: string }>('POST', `/v1/staff/users/${a.id}/temporary-password`);
     setBusy(false);
+    if (isPending(r)) return close(); // approval emails the password; nobody sees it here
     if (r.ok) return setPw(r.data.temporary_password);
     setErr(message(r.status, r.err.code));
   }

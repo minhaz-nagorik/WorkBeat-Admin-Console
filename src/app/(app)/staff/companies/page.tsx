@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { isPending } from '@/components/pending';
 import { call, message } from '@/lib/client';
 import { label } from '@/lib/labels';
 import { Loaded, PageHead, useData } from '@/lib/use-data';
@@ -36,6 +37,7 @@ export default function StaffCompanies() {
   async function endTrial(c: Company) {
     const r = await call<Company>('PATCH', `/v1/staff/companies/${c.id}`, { status: 'active' });
     setManageFor(null);
+    if (isPending(r)) return;
     setNote(r.ok ? { ok: true, text: `${c.name}'s trial has ended. It is now active.` } : { ok: false, text: message(r.status, r.err.code) });
     s.reload();
   }
@@ -110,6 +112,7 @@ function GraceDialog({ c, onClose, onSaved }: { c: Company | null; onClose: () =
     setBusy(true); setErr({});
     const r = await call<Company>('PATCH', `/v1/staff/companies/${c.id}`, { expired_blocking_grace_days: n });
     setBusy(false);
+    if (isPending(r)) return onClose();
     if (r.ok) return onSaved(r.data);
     if (r.status === 422 || r.status === 400) return setErr({ days: 'Enter a whole number from 0 to 365.' });
     setErr({ form: message(r.status, r.err.code) });

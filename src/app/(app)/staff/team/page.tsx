@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { isPending } from '@/components/pending';
 import { call, message } from '@/lib/client';
 import { Loaded, PageHead, useData } from '@/lib/use-data';
 import { useMe } from '@/lib/me';
@@ -29,17 +30,20 @@ export default function StaffTeam() {
 
   async function remove(u: User) {
     const r = await call('DELETE', `/v1/staff/users/${u.id}`);
+    if (isPending(r)) return s.reload();
     if (r.ok) { say(true, `${u.name} was removed and signed out.`); return s.reload(); }
     say(false, r.status === 409 ? "You can't remove the last super admin." : message(r.status, r.err.code));
   }
   async function resend(i: Invite) {
     const r = await call<{ expires_at: string }>('POST', `/v1/staff/invitations/${i.id}/resend`);
+    if (isPending(r)) return s.reload();
     if (r.ok) say(true, `A new link was sent to ${i.email}. It expires ${day(r.data.expires_at)}.`);
     else say(false, r.status === 409 ? 'This invitation was already accepted or cancelled.' : message(r.status, r.err.code));
     s.reload();
   }
   async function revoke(i: Invite) {
     const r = await call('DELETE', `/v1/staff/invitations/${i.id}`);
+    if (isPending(r)) return s.reload();
     if (r.ok) say(true, `The invitation for ${i.email} was cancelled.`);
     else say(false, message(r.status, r.err.code));
     s.reload();
@@ -100,6 +104,7 @@ function InviteDialog({ open, onClose, onSent }: { open: boolean; onClose: () =>
     e.preventDefault(); setBusy(true); setErr({});
     const r = await call('POST', '/v1/staff/invitations', { email: email.trim() });
     setBusy(false);
+    if (isPending(r)) return onClose();
     if (r.ok) return onSent(email.trim());
     if (r.status === 409) return setErr({ email: 'This person already has an account or an open invitation.' });
     if (r.status === 422 || r.status === 400) return setErr({ email: 'Enter a valid email.' });

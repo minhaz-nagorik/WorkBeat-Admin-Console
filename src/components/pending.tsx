@@ -14,10 +14,11 @@ export const SENT = 'Sent for approval. It shows as waiting for approval until a
 /** True when the write was stored as a change waiting for approval instead of applied. */
 export function isPending<T>(r: CallResult<T>) {
   const sent = r.ok && r.status === 202;
-  if (sent) window.dispatchEvent(new Event(CHANGED)); // the Waiting for approval lists refresh at once
+  // The Waiting for approval lists refresh at once; for staff the shell also shows "sent for approval".
+  if (sent) window.dispatchEvent(new CustomEvent(CHANGED, { detail: (r.data as { change?: Change })?.change }));
   return sent;
 }
-const CHANGED = 'wb:changes';
+export const CHANGED = 'wb:changes';
 
 /**
  * "Waiting for approval" card for one kind of record: members see their own requests, which they

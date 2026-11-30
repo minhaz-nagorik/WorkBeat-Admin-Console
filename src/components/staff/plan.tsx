@@ -2,6 +2,7 @@
 // Staff set a company's plan, seats, screenshot plan and status (backend B30). Lowering the screenshot plan or
 // suspending / expiring a company changes what its computers do, so those are confirmed first (A7).
 import { useEffect, useState } from 'react';
+import { isPending } from '@/components/pending';
 import { call, message } from '@/lib/client';
 import { label, options } from '@/lib/labels';
 import { Confirm, Modal } from '@/components/confirm';
@@ -33,6 +34,7 @@ export function PlanDialog({ c, onClose, onSaved }: { c: Company | null; onClose
     const r = await call<Company>('PATCH', `/v1/staff/companies/${c.id}/license`,
       { plan, seat_limit: limit.trim() === '' ? null : Number(limit), screenshot_tier: tier });
     setBusy(false);
+    if (isPending(r)) return onClose();
     if (r.ok) return onSaved(r.data);
     if (r.status === 409) return setErr({ limit: `The limit can't go below the ${c.seats_used} seats in use.` });
     if (r.status === 422 || r.status === 400) return setErr({ limit: SEATS_ERR });
@@ -106,6 +108,7 @@ export function StatusDialog({ c, onClose, onSaved }: { c: Company | null; onClo
     setConfirming(false); setBusy(true); setErr({});
     const r = await call<Company>('PATCH', `/v1/staff/companies/${c.id}`, { status, ...(status === 'trial' && { trial_days: Number(days) }) });
     setBusy(false);
+    if (isPending(r)) return onClose();
     if (r.ok) return onSaved(r.data);
     if (r.status === 422) return setErr({ days: 'Enter a whole number of days from 1 to 90.' });
     setErr({ form: message(r.status, r.err.code) });

@@ -2,6 +2,7 @@
 // Custom domains (staff-domains, A17). A company admin adds the domain; staff check its TXT record by hand,
 // then approve or reject it. Only an approved (active) domain opens the dashboard.
 import { useEffect, useState } from 'react';
+import { isPending } from '@/components/pending';
 import { call, message } from '@/lib/client';
 import { label } from '@/lib/labels';
 import { Loaded, PageHead, useData } from '@/lib/use-data';
@@ -27,6 +28,7 @@ export default function StaffDomains() {
 
   async function deactivate(c: Company) {
     const r = await review(c, c.custom_domain!, 'failed');
+    if (isPending(r)) return setChecking(null);
     done(r.ok, r.ok ? `${c.custom_domain} no longer opens ${c.name}'s dashboard.` : message(r.status, r.err.code));
   }
 
@@ -80,6 +82,7 @@ function CheckDialog({ c, onClose, onDone }: { c: Company | null; onClose: () =>
     setBusy(true);
     const r = await review(c, d.data.domain, status);
     setBusy(false);
+    if (isPending(r)) return onClose();
     if (r.ok) return onDone(true, status === 'active' ? `${d.data.domain} is approved. ${c.name}'s team can open the dashboard there.` : `${d.data.domain} was not approved.`);
     setErr(r.status === 409 ? 'The company changed or removed this domain. Close and check again.' : message(r.status, r.err.code));
   }

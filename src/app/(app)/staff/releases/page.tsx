@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { isPending } from '@/components/pending';
 import { call, message } from '@/lib/client';
 import { label } from '@/lib/labels';
 import { Loaded, PageHead, useData } from '@/lib/use-data';
@@ -21,6 +22,7 @@ export default function StaffReleases() {
 
   async function withdraw(r: Release) {
     const res = await call<Release>('POST', `/v1/staff/agent-releases/${r.id}/withdraw`);
+    if (isPending(res)) return s.reload();
     setNote(res.ok ? { ok: true, text: `${name(r)} was withdrawn.` } : { ok: false, text: message(res.status, res.err.code) });
     s.reload();
   }
@@ -114,6 +116,7 @@ function PublishDialog({ open, onClose, onDone }: { open: boolean; onClose: () =
       ...(f.release_notes.trim() && { release_notes: f.release_notes.trim() }),
     });
     setBusy(null);
+    if (isPending(r)) return onClose();
     if (r.ok) return onDone(r.data);
     if (r.status === 409) return setErr({ form: 'This version is already published for that platform.' });
     if (r.status === 422 || r.status === 400) return setErr({ form: 'The API refused this release: check the architecture, versions and that the file finished uploading.' });

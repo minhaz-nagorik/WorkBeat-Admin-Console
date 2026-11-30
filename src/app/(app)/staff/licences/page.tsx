@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { isPending } from '@/components/pending';
 import { call, message } from '@/lib/client';
 import { Loaded, PageHead, useData } from '@/lib/use-data';
 import { label } from '@/lib/labels';
@@ -72,6 +73,7 @@ function ReissueDialog({ c, onClose }: { c: Company | null; onClose: () => void 
     setBusy(true); setErr(null);
     const r = await call<{ key: string }>('POST', `/v1/staff/companies/${c.id}/license/reissue`);
     setBusy(false);
+    if (isPending(r)) return close(); // approval emails the new key to the company admins
     if (r.ok) setKey(r.data.key); else setErr(message(r.status, r.err.code));
   }
 

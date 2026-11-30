@@ -1,6 +1,7 @@
 'use client';
 // Company name and data retention, which only WorkBeat staff set (B29). Lowering retention deletes data, so it is confirmed first (A7).
 import { useEffect, useState } from 'react';
+import { isPending } from '@/components/pending';
 import { call, message } from '@/lib/client';
 import { Confirm, Modal } from '@/components/confirm';
 import { Field } from '@/components/form';
@@ -21,6 +22,7 @@ export function DetailsDialog({ c, onClose, onSaved }: { c: Company | null; onCl
     setConfirming(false); setBusy(true); setErr({});
     const r = await call<Company>('PATCH', `/v1/staff/companies/${c.id}`, { name: name.trim(), data_retention_days: +days });
     setBusy(false);
+    if (isPending(r)) return onClose();
     if (r.ok) return onSaved(r.data);
     setErr(r.status === 422 ? { name: 'Use 1 to 100 characters.' } : { form: message(r.status, r.err.code) });
   }

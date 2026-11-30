@@ -7,6 +7,7 @@ import { dateOnly, startOfToday } from '@/lib/time';
 import type { Change, Me, StatusInfo } from '@/lib/types';
 import type { navFor } from '@/lib/nav';
 import { Logo, Icon } from './icons';
+import { CHANGED } from './pending';
 import { MeProvider } from '@/lib/me';
 
 export function Shell({ me, nav, status, children }: {
@@ -16,6 +17,7 @@ export function Shell({ me, nav, status, children }: {
   const [open, setOpen] = useState(false);
   const [alerts, setAlerts] = useState(0);
   const [approvals, setApprovals] = useState(0); // pending changes a Company Admin may decide (not their own)
+  const [sent, setSent] = useState<Change | null>(null); // staff: the last write that went for approval
   const [dark, setDark] = useState<boolean | null>(null); // known only in the browser
   useEffect(() => setDark(isDark()), []);
   const tz = me.company?.timezone ?? 'UTC';
@@ -27,6 +29,18 @@ export function Shell({ me, nav, status, children }: {
       .then((r) => { if (r.ok) setAlerts(Object.values(r.data.counts).reduce((a, b) => a + b, 0)); });
     if (me.role === 'company_admin') call<Change[]>('GET', '/v1/changes?status=pending').then((r) => { if (r.ok) setApprovals(r.data.filter((c) => c.requested_by.id !== me.id).length); });
   });
+  usePoll(() => {
+    if (me.role === 'super_admin' && !me.must_change_password)
+      call<Change[]>('GET', '/v1/staff/changes?status=pending').then((r) => { if (r.ok) setApprovals(r.data.filter((c) => c.requested_by.id !== me.id).length); });
+  });
+  // Staff maker-checker: any staff write may answer 202; the page closes its dialog and this says where it went.
+  useEffect(() => {
+    if (me.role !== 'super_admin') return;
+    const on = (e: Event) => { const c = (e as CustomEvent<Change | undefined>).detail; if (c) setSent(c); };
+    window.addEventListener(CHANGED, on);
+    return () => window.removeEventListener(CHANGED, on);
+  }, [me.role]);
+  useEffect(() => setSent(null), [path]);
 
   async function signOut() {
     await call('POST', '/v1/auth/logout');
@@ -48,7 +62,7 @@ export function Shell({ me, nav, status, children }: {
               return (
                 <Link key={i.href} href={i.href} className={`nav ${on ? 'on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => setOpen(false)}>
                   <Icon name={i.icon} />{i.label}
-                  {i.href === '/approvals' && approvals > 0 && <span className="cnt" title="Changes waiting for your approval" aria-label={`${approvals} changes waiting for approval`}>{approvals}</span>}
+                  {(i.href === '/approvals' || i.href === '/staff/approvals') && approvals > 0 && <span className="cnt" title="Changes waiting for your approval" aria-label={`${approvals} changes waiting for approval`}>{approvals}</span>}
                   {i.href === '/alerts' && alerts > 0 && <span className="cnt" title="Open alerts today" aria-label={`${alerts} open alerts today`}>{alerts}</span>}
                 </Link>
               );
@@ -74,6 +88,12 @@ export function Shell({ me, nav, status, children }: {
         </header>
         <main className="content">
           {status && <Banner s={status} tz={tz} />}
+          {sent && (
+            <div className="notice ok row between" role="status">
+              <span>Sent for approval: {sent.summary}. Nothing changes until another staff member approves it. <Link href="/staff/approvals">See Approvals</Link></span>
+              <button className="btn sm" onClick={() => setSent(null)}>Dismiss</button>
+            </div>
+          )}
           <MeProvider value={me}>{children}</MeProvider>
         </main>
       </div>

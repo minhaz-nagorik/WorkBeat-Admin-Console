@@ -36,6 +36,7 @@ export const NAV: { group: string; items: Item[] }[] = [
     { href: '/staff/releases', label: 'Agent releases', icon: 'deployment', needs: [S] },
     { href: '/staff/admins', label: 'Company admins', icon: 'team', needs: [S] },
     { href: '/staff/team', label: 'Staff team', icon: 'admin', needs: [S] },
+    { href: '/staff/approvals', label: 'Approvals', icon: 'admin', needs: [S] },
   ] },
 ];
 

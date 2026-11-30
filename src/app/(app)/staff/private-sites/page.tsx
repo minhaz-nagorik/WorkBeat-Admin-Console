@@ -1,6 +1,7 @@
 'use client';
 // WorkBeat private sites (workbeat-private-sites, A19): never recorded at every company; companies see them read-only.
 import { useState } from 'react';
+import { isPending } from '@/components/pending';
 import { call, message } from '@/lib/client';
 import { Loaded, PageHead, useData } from '@/lib/use-data';
 import { when } from '@/lib/time';
@@ -19,6 +20,7 @@ export default function StaffPrivateSites() {
 
   async function remove(s: Site) {
     const r = await call('DELETE', `${PATH}/${s.id}`);
+    if (isPending(r)) return;
     if (r.ok || r.status === 404) sites.set((d) => d && d.filter((x) => x.id !== s.id));
     setNote(r.ok ? { ok: true, text: `${s.pattern} was removed. ${SYNC}` }
       : r.status === 404 ? { ok: true, text: 'This site was already removed.' } : { ok: false, text: message(r.status, r.err.code) });
@@ -53,7 +55,7 @@ export default function StaffPrivateSites() {
           </>
         )}</Loaded>
       </div>
-      <SiteDialog open={adding} path={PATH} onClose={() => setAdding(false)}
+      <SiteDialog open={adding} path={PATH} onClose={() => setAdding(false)} onSent={() => setAdding(false)}
         intro="WorkBeat will never record visits to this site at any company, and screenshots pause while it is open. Companies can't remove it."
         onSaved={(s) => { setAdding(false); sites.set((d) => d && [s, ...d]); setNote({ ok: true, text: `${s.pattern} added. ${SYNC}` }); }} />
     </>

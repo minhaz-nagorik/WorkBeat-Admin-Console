@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
+import { isPending } from '@/components/pending';
 import { call, message } from '@/lib/client';
 import { label, options } from '@/lib/labels';
 import { Modal } from '@/components/confirm';
@@ -56,6 +57,7 @@ export function AddCompanyDialog({ open, onClose, onCreated }: {
       data_retention_days: +f.data_retention_days, admin_email: f.admin_email.trim(), admin_email_2: f.admin_email_2.trim() || null,
     });
     setBusy(false);
+    if (isPending(r)) return onClose();
     if (r.ok) return onCreated(r.data.company, (r.data.invitations ?? [r.data.invitation]).map((i) => i.email).join(' and '));
     const fields = r.err.fields ?? [];
     if (r.status === 409) return setErr(fields.includes('admin_email') || fields.includes('admin_email_2')
