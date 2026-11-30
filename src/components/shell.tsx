@@ -8,6 +8,7 @@ import type { Change, Me, StatusInfo } from '@/lib/types';
 import type { navFor } from '@/lib/nav';
 import { Logo, Icon } from './icons';
 import { CHANGED } from './pending';
+import { Confirm } from './confirm';
 import { MeProvider } from '@/lib/me';
 
 export function Shell({ me, nav, status, children }: {
@@ -42,6 +43,7 @@ export function Shell({ me, nav, status, children }: {
   }, [me.role]);
   useEffect(() => setSent(null), [path]);
 
+  const [leaving, setLeaving] = useState(false);
   async function signOut() {
     await call('POST', '/v1/auth/logout');
     location.replace('/sign-in');
@@ -73,8 +75,9 @@ export function Shell({ me, nav, status, children }: {
           <div className="muted">Signed in as <b style={{ color: 'var(--fg)' }}>{me.name}</b><br />{me.email}</div>
           <div className="row" style={{ gap: 12 }}>
             <Link href="/account" onClick={() => setOpen(false)}>Change password</Link>
-            <button className="linkbtn" onClick={signOut}>Sign out</button>
+            {!leaving && <button className="linkbtn" onClick={() => setLeaving(true)}>Sign out</button>}
           </div>
+          {leaving && <Confirm question="Sign out of WorkBeat?" action="Sign out" onConfirm={signOut} onCancel={() => setLeaving(false)} />}
         </div>
       </aside>
       <div className="scrim" onClick={() => setOpen(false)} />
