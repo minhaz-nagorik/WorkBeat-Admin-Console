@@ -17,12 +17,12 @@ export default function StaffLicences() {
   const s = useData<Companies>(`/v1/staff/companies${dq ? `?q=${encodeURIComponent(dq)}` : ''}`);
   const L = useList(s.data?.items ?? [], () => '');
   const [seatsFor, setSeatsFor] = useState<Company | null>(null);
-  const [reissue, setReissue] = useState<Company | null>(null);
+  const [reissue, setReissue] = useState<{ c: Company; what: What } | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
   return (
     <>
-      <PageHead title="Licences" sub="One licence key per company. Seats belong to the company, not the key: a reissued key keeps every seat in use." />
+      <PageHead title="Licences and tokens" sub="One licence key and one uninstall token per company. Seats belong to the company, not the key: a reissued key keeps every seat in use." />
       {note && <div className="notice ok" role="status">{note}</div>}
       <div className="card stack">
         <div className="toolbar">
@@ -43,7 +43,8 @@ export default function StaffLicences() {
                         <td><StatusPill c={c} /></td>
                         <td><div className="row">
                           <button className="btn sm" onClick={() => setSeatsFor(c)}>Plan and seats</button>
-                          <button className="btn sm danger" onClick={() => setReissue(c)}>Reissue key</button>
+                          <button className="btn sm danger" onClick={() => setReissue({ c, what: 'key' })}>Reissue key</button>
+                          <button className="btn sm danger" onClick={() => setReissue({ c, what: 'uninstall' })}>Reissue uninstall token</button>
                         </div></td>
                       </tr>
                     ))}
@@ -55,46 +56,59 @@ export default function StaffLicences() {
         )}</Loaded>
       </div>
       <PlanDialog c={seatsFor} onClose={() => setSeatsFor(null)} onSaved={(c) => { setSeatsFor(null); setNote(`${c.name} is on ${label('plan', c.plan)} with ${seats(c)} seats and ${label('tier', c.screenshot_tier)} screenshots.`); s.reload(); }} />
-      <ReissueDialog c={reissue} onClose={() => { setReissue(null); s.reload(); }} />
+      <ReissueDialog c={reissue?.c ?? null} what={reissue?.what ?? 'key'} onClose={() => { setReissue(null); s.reload(); }} />
     </>
   );
 }
 
-/** Confirm, then show the new key once. The key lives only in this component's state (A6). */
-function ReissueDialog({ c, onClose }: { c: Company | null; onClose: () => void }) {
-  const [key, setKey] = useState<string | null>(null);
+type What = 'key' | 'uninstall';
+// Licence key, or the uninstall token (B39). Both: staff only, shown once, emailed to the company's admins.
+const WHAT = {
+  key: { name: 'licence key', path: 'license/reissue', field: 'key' },
+  uninstall: { name: 'uninstall token', path: 'uninstall-token/reissue', field: 'uninstall_token' },
+} as const;
+
+/** Confirm, then show the new secret once. It lives only in this component's state (A6). */
+function ReissueDialog({ c, what, onClose }: { c: Company | null; what: What; onClose: () => void }) {
+  const w = WHAT[what];
+  const [secret, setSecret] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const close = () => { setKey(null); setErr(null); setCopied(false); onClose(); };
+  const close = () => { setSecret(null); setErr(null); setCopied(false); onClose(); };
 
   async function go() {
     if (!c) return;
     setBusy(true); setErr(null);
-    const r = await call<{ key: string }>('POST', `/v1/staff/companies/${c.id}/license/reissue`);
+    const r = await call<Record<string, string>>('POST', `/v1/staff/companies/${c.id}/${w.path}`);
     setBusy(false);
-    if (isPending(r)) return close(); // approval emails the new key to the company admins
-    if (r.ok) setKey(r.data.key); else setErr(message(r.status, r.err.code));
+    if (isPending(r)) return close(); // approval emails the new secret to the company admins
+    if (r.ok) setSecret(r.data[w.field]); else setErr(message(r.status, r.err.code));
   }
 
   return (
-    <Modal title={c ? `Reissue the key for ${c.name}` : 'Reissue key'} open={!!c} onClose={close}>
-      {c && (key ? (
+    <Modal title={c ? `Reissue the ${w.name} for ${c.name}` : `Reissue ${w.name}`} open={!!c} onClose={close}>
+      {c && (secret ? (
         <div className="stack">
-          <p>The new key was emailed to {c.name}&apos;s Company Admins. It is shown only this once.</p>
-          <div className="keybox row between"><span className="mono">{key}</span>
-            <button className="btn sm" onClick={async () => { await navigator.clipboard.writeText(key); setCopied(true); }}>{copied ? 'Copied' : 'Copy'}</button>
+          <p>The new {w.name} was emailed to {c.name}&apos;s Company Admins. It is shown only this once.</p>
+          <div className="keybox row between"><span className="mono">{secret}</span>
+            <button className="btn sm" onClick={async () => { await navigator.clipboard.writeText(secret); setCopied(true); }}>{copied ? 'Copied' : 'Copy'}</button>
           </div>
           <div className="mf"><button className="btn pri" onClick={close}>Done</button></div>
         </div>
       ) : (
         <div className="stack">
-          <p>The current key (ending {c.key_last4}) stops working for new installs at once, and installs started with it but not finished are cancelled.</p>
-          <p>Enrolled computers keep working, and the {seats(c)} seats in use stay in use on the new key.</p>
+          {what === 'key' ? (<>
+            <p>The current key (ending {c.key_last4}) stops working for new installs at once, and installs started with it but not finished are cancelled.</p>
+            <p>Enrolled computers keep working, and the {seats(c)} seats in use stay in use on the new key.</p>
+          </>) : (<>
+            <p>Each company computer accepts only the new token once it next checks in with WorkBeat, usually within minutes. A computer that is off, offline or paused still accepts the old token until then.</p>
+            <p>Monitoring, the licence key and seats don&apos;t change. The company&apos;s admins can also see the new token on their Deployment page.</p>
+          </>)}
           {err && <div className="err" role="alert">{err}</div>}
           <div className="mf">
             <button className="btn" autoFocus onClick={close}>Cancel</button>
-            <button className="btn danger" disabled={busy} onClick={go}>{busy ? 'Reissuing…' : 'Reissue key'}</button>
+            <button className="btn danger" disabled={busy} onClick={go}>{busy ? 'Reissuing…' : `Reissue ${w.name}`}</button>
           </div>
         </div>
       ))}
