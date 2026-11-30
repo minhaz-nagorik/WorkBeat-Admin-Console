@@ -11,28 +11,40 @@ import { ConfirmButton, Modal } from '@/components/confirm';
 import { Field } from '@/components/form';
 
 type Cat = 'productive' | 'neutral' | 'unproductive';
-type Rule = { id: string; match_type: 'app' | 'domain'; pattern: string; category: Cat };
+// department null = the whole company; a department rule wins for that department's employees.
+type Rule = { id: string; match_type: 'app' | 'domain'; pattern: string; category: Cat; department: string | null };
 
 const CATS = options('category') as [Cat, string][];
 const COLOR: Record<Cat, string> = { productive: 'var(--prod)', neutral: 'var(--neu)', unproductive: 'var(--unprod)' };
 const RECALC = 'Reports were recalculated, past ones included.';
-const CONFLICT = 'A rule for this app or website already exists.';
+const WHOLE = 'Whole company';
+const scope = (r: Rule) => r.department ?? WHOLE;
+// Same department ignoring case and surrounding spaces, as the backend matches it.
+const deptKey = (d: string | null) => (d ?? '').trim().toLowerCase();
 
 export default function ProductivityRules() {
   const me = useMe();
   const canEdit = can(me, 'policy.edit'); // a member's changes wait for approval
   const rules = useData<Rule[]>('/v1/productivity-rules');
   const [cat, setCat] = useState<Cat | 'all'>('all');
+  const [dept, setDept] = useState<string>('all'); // 'all', '' = whole company, or a department key
+  const emps = useData<{ department: string | null }[]>(canEdit ? '/v1/employees' : null);
+  // One entry per department key, first spelling wins.
+  const depts = [...new Map((emps.data ?? []).filter((e) => e.department?.trim()).map((e) => [deptKey(e.department), e.department!.trim()] as const)).values()]
+    .sort((a, b) => a.localeCompare(b));
   const [adding, setAdding] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const all = rules.data ?? [];
-  const L = useList(all.filter((r) => cat === 'all' || r.category === cat), (r) => `${r.pattern} ${label('matchType', r.match_type)} ${label('category', r.category)}`);
-  const n = (c: Cat | 'all') => all.filter((r) => c === 'all' || r.category === c).length;
+  const inDept = all.filter((r) => dept === 'all' || deptKey(r.department) === dept);
+  const ruleDepts = [...new Map(all.filter((r) => r.department).map((r) => [deptKey(r.department), r.department!] as const)).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const L = useList(inDept.filter((r) => cat === 'all' || r.category === cat), (r) => `${r.pattern} ${label('matchType', r.match_type)} ${label('category', r.category)} ${scope(r)}`);
+  const n = (c: Cat | 'all') => inDept.filter((r) => c === 'all' || r.category === c).length;
+  const fallback = (r: Rule) => (r.department ? `${r.department} now follows the company rule for ${r.pattern}, or neutral if there is none.` : 'It now counts as neutral.');
 
   async function change(r: Rule, category: Cat) {
     const res = await call<Rule>('PATCH', `/v1/productivity-rules/${r.id}`, { category });
     if (isPending(res)) return setNote({ ok: true, text: SENT });
-    if (res.ok) { rules.set((d) => d && d.map((x) => (x.id === r.id ? res.data : x))); return setNote({ ok: true, text: `${r.pattern} now counts as ${label('category', category).toLowerCase()}. ${RECALC}` }); }
+    if (res.ok) { rules.set((d) => d && d.map((x) => (x.id === r.id ? res.data : x))); return setNote({ ok: true, text: `${r.pattern} now counts as ${label('category', category).toLowerCase()}${r.department ? ` for ${r.department}` : ''}. ${RECALC}` }); }
     if (res.status === 404) rules.set((d) => d && d.filter((x) => x.id !== r.id));
     setNote({ ok: false, text: res.status === 404 ? 'This rule was already deleted.' : message(res.status, res.err.code) });
   }
@@ -42,7 +54,7 @@ export default function ProductivityRules() {
     if (isPending(res)) return setNote({ ok: true, text: SENT });
     if (res.ok || res.status === 404) {
       rules.set((d) => d && d.filter((x) => x.id !== r.id));
-      return setNote({ ok: true, text: res.ok ? `Rule for ${r.pattern} deleted. It now counts as neutral. ${RECALC}` : 'This rule was already deleted.' });
+      return setNote({ ok: true, text: res.ok ? `Rule for ${r.pattern} deleted. ${fallback(r)} ${RECALC}` : 'This rule was already deleted.' });
     }
     setNote({ ok: false, text: message(res.status, res.err.code) });
   }
@@ -51,7 +63,7 @@ export default function ProductivityRules() {
     <>
       <PageHead title="Productivity rules"
         sub={canEdit
-          ? 'Mark apps and sites as productive or unproductive. Anything without a rule counts as neutral. Changing a rule updates every report, past ones included.'
+          ? 'Mark apps and sites as productive or unproductive, for the whole company or one department. A department’s own rule wins over the company rule. Anything without a rule counts as neutral. Changing a rule updates every report, past ones included.'
           : 'Read-only. Your Company Admin sets these rules. Anything without a rule counts as neutral.'}
         right={canEdit && <button className="btn pri" onClick={() => setAdding(true)}>Add rule</button>} />
       {note && <div className={`notice ${note.ok ? 'ok' : 'warn'}`} role="status">{note.text}</div>}
@@ -61,6 +73,11 @@ export default function ProductivityRules() {
         <div className="card stack">
           <div className="toolbar">
             {L.search('Search apps or websites')}
+            <select aria-label="Applies to" style={{ maxWidth: 200 }} value={dept} onChange={(e) => setDept(e.target.value)}>
+              <option value="all">All departments</option>
+              <option value="">{WHOLE}</option>
+              {ruleDepts.map(([k, d]) => <option key={k} value={k}>{d}</option>)}
+            </select>
             <div className="seg" role="group" aria-label="Category">
               {([['all', 'All'], ...CATS] as [Cat | 'all', string][]).map(([k, l]) => (
                 <button key={k} className={cat === k ? 'on' : ''} aria-pressed={cat === k} onClick={() => setCat(k)}>{l} <span className="muted">{n(k)}</span></button>
@@ -69,19 +86,22 @@ export default function ProductivityRules() {
           </div>
           <div className="tablewrap">
             <table>
-              <thead><tr><th>App or website</th><th>Type</th><th>Category</th>{canEdit && <th><span className="sr-only">Actions</span></th>}</tr></thead>
+              <thead><tr><th>App or website</th><th>Type</th><th>Applies to</th><th>Category</th>{canEdit && <th><span className="sr-only">Actions</span></th>}</tr></thead>
               <tbody>
-                {!L.rows.length ? <tr><td colSpan={4} className="muted">{data.length ? 'No rules match.' : 'No rules yet. Everything counts as neutral.'}</td></tr>
+                {!L.rows.length ? <tr><td colSpan={5} className="muted">{data.length ? 'No rules match.' : 'No rules yet. Everything counts as neutral.'}</td></tr>
                   : L.rows.map((r) => (
                     <tr key={r.id}>
                       <td className={r.match_type === 'domain' ? 'mono' : undefined}>{r.pattern}</td>
                       <td><span className="tag">{label('matchType', r.match_type)}</span></td>
+                      <td className={r.department ? undefined : 'muted'}>{scope(r)}</td>
                       <td>{canEdit ? (
-                        <select aria-label={`Category for ${r.pattern}`} style={{ maxWidth: 180 }} value={r.category} onChange={(e) => change(r, e.target.value as Cat)}>
+                        <select aria-label={`Category for ${r.pattern}, ${scope(r)}`} style={{ maxWidth: 180 }} value={r.category} onChange={(e) => change(r, e.target.value as Cat)}>
                           {CATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                         </select>
                       ) : <span className="row" style={{ gap: 6 }}><span className="dot" style={{ background: COLOR[r.category] }} aria-hidden="true" />{label('category', r.category)}</span>}</td>
-                      {canEdit && <td><ConfirmButton label="Delete" question={`Delete the rule for ${r.pattern}? It will count as neutral in every report, past ones included.`} onConfirm={() => remove(r)} /></td>}
+                      {canEdit && <td><ConfirmButton label="Delete" question={r.department
+                        ? `Delete the ${r.department} rule for ${r.pattern}? ${r.department} will follow the company rule, or neutral if there is none, in every report, past ones included.`
+                        : `Delete the company rule for ${r.pattern}? It will count as neutral in every report, past ones included, except where a department has its own rule.`} onConfirm={() => remove(r)} /></td>}
                     </tr>
                   ))}
               </tbody>
@@ -91,28 +111,29 @@ export default function ProductivityRules() {
         </div>
       )}</Loaded>
 
-      <AddDialog open={adding} onClose={() => setAdding(false)}
-        onSaved={(r) => { setAdding(false); rules.set((d) => d && [r, ...d]); setNote({ ok: true, text: `Rule added for ${r.pattern}. ${RECALC}` }); }}
+      <AddDialog open={adding} depts={depts} onClose={() => setAdding(false)}
+        onSaved={(r) => { setAdding(false); rules.set((d) => d && [r, ...d]); setNote({ ok: true, text: `Rule added for ${r.pattern}${r.department ? ` in ${r.department}` : ''}. ${RECALC}` }); }}
         onSent={() => { setAdding(false); setNote({ ok: true, text: SENT }); }} />
     </>
   );
 }
 
-function AddDialog({ open, onClose, onSaved, onSent }: { open: boolean; onClose: () => void; onSaved: (r: Rule) => void; onSent: () => void }) {
+function AddDialog({ open, depts, onClose, onSaved, onSent }: { open: boolean; depts: string[]; onClose: () => void; onSaved: (r: Rule) => void; onSent: () => void }) {
   const [match, setMatch] = useState<Rule['match_type']>('app');
   const [category, setCategory] = useState<Cat>('productive');
   const [pattern, setPattern] = useState('');
+  const [department, setDepartment] = useState(''); // '' = whole company
   const [err, setErr] = useState<{ pattern?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (open) { setMatch('app'); setCategory('productive'); setPattern(''); setErr({}); } }, [open]);
+  useEffect(() => { if (open) { setMatch('app'); setCategory('productive'); setPattern(''); setDepartment(''); setErr({}); } }, [open]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr({});
-    const r = await call<Rule>('POST', '/v1/productivity-rules', { match_type: match, pattern: pattern.trim(), category });
+    const r = await call<Rule>('POST', '/v1/productivity-rules', { match_type: match, pattern: pattern.trim(), category, department: department || null });
     setBusy(false);
     if (isPending(r)) return onSent();
     if (r.ok) return onSaved(r.data);
-    if (r.status === 409) return setErr({ pattern: CONFLICT });
+    if (r.status === 409) return setErr({ pattern: `A rule for this app or website already exists for ${department || 'the whole company'}.` });
     if (r.status === 422 || r.status === 400) return setErr({ pattern: match === 'domain' ? 'Type just the website, like notion.so.' : 'Type the app’s name, like Microsoft Word.' });
     setErr({ form: message(r.status, r.err.code) });
   }
@@ -134,6 +155,14 @@ function AddDialog({ open, onClose, onSaved, onSent }: { open: boolean; onClose:
               {CATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
           </div>
+        </div>
+        <div className="field">
+          <label htmlFor="pr-d">Applies to</label>
+          <select id="pr-d" value={department} onChange={(e) => setDepartment(e.target.value)} aria-describedby="pr-d-h">
+            <option value="">{WHOLE}</option>
+            {depts.map((d) => <option key={d} value={d}>{d}</option>)}
+          </select>
+          <span id="pr-d-h" className="small muted">{depts.length ? 'A department’s own rule wins over the company rule for its employees.' : 'Departments appear here once employees have one.'}</span>
         </div>
         <Field id="pr-p" type="text" label={match === 'app' ? 'App name' : 'Website address'} required maxLength={255} autoFocus
           placeholder={match === 'app' ? 'Microsoft Word' : 'notion.so'} value={pattern} error={err.pattern} onChange={(e) => setPattern(e.target.value)} />
