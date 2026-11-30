@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useData } from '@/lib/use-data';
 import { hm } from '@/lib/format';
 import { alertLabel, alertReason, label } from '@/lib/labels';
-import { dayKey, when, full } from '@/lib/time';
+import { dayKey, when, full, hhmm, hour12 } from '@/lib/time';
 
 // Company days are YYYY-MM-DD keys (A9). Arithmetic on them runs in UTC so no browser zone leaks in.
 const at = (k: string) => new Date(`${k}T00:00:00Z`);
@@ -20,9 +20,8 @@ export const daysIn = (from: string, to: string) => Math.round((at(to).getTime()
 export const fmtDay = (k: string, o: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...o }).format(at(k));
 export const longDay = (k: string) => fmtDay(k, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-/** "09:42" in the company zone. */
-export const clock = (iso: string | null, tz: string) => iso
-  ? new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso)) : '—';
+/** "9:42 AM" in the company zone. */
+export const clock = (iso: string | null, tz: string) => (iso ? hhmm(new Date(iso), tz) : '—');
 /** activity_percent arrives as 0–100 or null. */
 export const ap = (v: number | null | undefined) => (v == null ? '—' : `${Math.round(v)}%`);
 const share = (part: number, total: number) => (total ? `${Math.round((part / total) * 100)}%` : '—');
@@ -126,7 +125,6 @@ export function SplitLegend({ s }: { s: Split }) {
 }
 
 type Hour = { hour: number; tracked_seconds: number; activity_percent: number | null };
-const p2 = (n: number) => String(n).padStart(2, '0');
 /** Hour-of-day bars on a 0–60 min scale: full bar = tracked minutes, dark part = the active share. */
 export function HourChart({ hours }: { hours: Hour[] }) {
   const act = (h: Hour) => h.tracked_seconds * (h.activity_percent ?? 0) / 100;
@@ -141,24 +139,24 @@ export function HourChart({ hours }: { hours: Hour[] }) {
           <div className="bars" style={{ '--n': hours.length } as React.CSSProperties} aria-hidden="true">
             {hours.map((h) => (
               <div key={h.hour} className="b" style={{ height: `${Math.min(100, h.tracked_seconds / 36)}%` }}
-                title={`${p2(h.hour)}:00–${p2(h.hour + 1)}:00 · ${hm(h.tracked_seconds)} tracked · ${ap(h.activity_percent)} active`}>
+                title={`${hour12(h.hour)}–${hour12(h.hour + 1)} · ${hm(h.tracked_seconds)} tracked · ${ap(h.activity_percent)} active`}>
                 <i style={{ height: `${h.activity_percent ?? 0}%` }} />
               </div>
             ))}
           </div>
-          <div className="bars-x" style={{ '--n': hours.length } as React.CSSProperties} aria-hidden="true">{hours.map((h) => <span key={h.hour}>{p2(h.hour)}:00</span>)}</div>
+          <div className="bars-x" style={{ '--n': hours.length } as React.CSSProperties} aria-hidden="true">{hours.map((h) => <span key={h.hour}>{hour12(h.hour)}</span>)}</div>
         </div>
       </div>
       <div className="legend" style={{ marginTop: 8 }}>
         <span><i style={{ background: 'var(--accent)' }} />Active: keyboard or mouse used by a person</span>
         <span><i style={{ background: 'var(--accent-soft)' }} />Computer on, no input (idle)</span>
-        <span>Busiest hour: <b>{p2(best.hour)}:00</b>, {hm(act(best))} active</span>
+        <span>Busiest hour: <b>{hour12(best.hour)}</b>, {hm(act(best))} active</span>
       </div>
       <details className="small">
         <summary>Activity by hour as a table</summary>
         <div className="tablewrap"><table>
           <thead><tr><th>Hour</th><th>Tracked</th><th>Activity</th></tr></thead>
-          <tbody>{busy.map((h) => <tr key={h.hour}><td>{p2(h.hour)}:00–{p2(h.hour + 1)}:00</td><td className="num">{hm(h.tracked_seconds)}</td><td className="num">{ap(h.activity_percent)}</td></tr>)}</tbody>
+          <tbody>{busy.map((h) => <tr key={h.hour}><td>{hour12(h.hour)}–{hour12(h.hour + 1)}</td><td className="num">{hm(h.tracked_seconds)}</td><td className="num">{ap(h.activity_percent)}</td></tr>)}</tbody>
         </table></div>
       </details>
     </>

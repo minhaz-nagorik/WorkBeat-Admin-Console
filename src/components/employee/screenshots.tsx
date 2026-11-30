@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useData, Skeleton } from '@/lib/use-data';
 import { call, message, type CallResult } from '@/lib/client';
 import { Modal } from '@/components/confirm';
-import { dayKey, full } from '@/lib/time';
+import { dayKey, full, wall12 } from '@/lib/time';
 import type { TabProps } from './tabs';
 import { clock, longDay, presetRange, RangePicker, rangeLabel, useRetainedFrom, type Range } from '@/components/reports/kit';
 
@@ -133,7 +133,7 @@ export function EmployeeScreenshots({ employeeId, tz, role }: TabProps) {
       {badHours && <span className="err small" id="shot-hours-err" role="alert">The end time must be after the start time.</span>}
     </div>
   );
-  const hoursLabel = okHrs ? `${okHrs.start}–${okHrs.end === '24:00' ? 'end of day' : okHrs.end}` : '';
+  const hoursLabel = okHrs ? `${wall12(okHrs.start)}–${okHrs.end === '24:00' ? 'end of day' : wall12(okHrs.end)}` : '';
   const list = feed.items.length ? (
     <>
       <p className="small muted">{feed.total} {feed.total === 1 ? 'screenshot' : 'screenshots'} · newest first{feed.items.length < feed.total ? ` · showing ${feed.items.length}` : ''}</p>
