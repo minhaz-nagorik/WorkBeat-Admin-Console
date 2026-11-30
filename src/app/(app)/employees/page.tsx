@@ -1,7 +1,9 @@
 'use client';
 import { can } from '@/lib/nav';
 import { PendingList, SENT } from '@/components/pending';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Modal } from '@/components/confirm';
+import { CompanyPauses } from '@/components/company-pause';
 import Link from 'next/link';
 import { useData, Loaded, PageHead } from '@/lib/use-data';
 import { useMe } from '@/lib/me';
@@ -27,6 +29,8 @@ export default function Employees() {
   const [note, setNote] = useState<string | null>(null);
   const [editing, setEditing] = useState<Employee | null | undefined>(undefined); // undefined = closed, null = add
   const [restoring, setRestoring] = useState<Employee | null>(null);
+  const [pausing, setPausing] = useState(false); // the company-wide pause (B38); the banner links here with ?company_pause=1
+  useEffect(() => { if (edit && new URLSearchParams(window.location.search).has('company_pause')) setPausing(true); }, [edit]);
   // Add offers Restore for a removed employee's email (D46); only loaded while adding.
   const gone = useData<Employee[]>(admin && editing === null ? '/v1/employees?archived=true' : null);
 
@@ -44,12 +48,14 @@ export default function Employees() {
         sub={edit ? 'Everyone monitored on a company computer.' : 'People assigned to you. This list is read only: you can view their reports but not edit them.'}
         right={edit && !removed && (
           <div className="row">
+            <button className="btn" onClick={() => setPausing(true)}>Pause everyone</button>
             <Link className="btn" href="/employees/import">Import CSV</Link>
             <button className="btn pri" onClick={() => setEditing(null)}>Add employee</button>
           </div>
         )} />
       {note && <div className="notice ok" role="status">{note}</div>}
       <PendingList resource={['employee', 'employee_import']} />
+      {edit && <Modal title="Pause monitoring for everyone" open={pausing} onClose={() => setPausing(false)}><CompanyPauses tz={tz} /></Modal>}
 
       <Loaded s={s}>{() => (
         <div className="card stack">

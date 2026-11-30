@@ -12,6 +12,7 @@ import { useMe } from '@/lib/me';
 import { label } from '@/lib/labels';
 import { Combo, Field } from '@/components/form';
 import { ConfirmButton, Modal } from '@/components/confirm';
+import { CompanyPauses } from '@/components/company-pause';
 
 type Settings = { idle_threshold_seconds: number; timezone: string; slack_webhook_set: boolean };
 
@@ -26,6 +27,7 @@ export default function CompanySettings() {
         <DomainCard />
         <Loaded s={settings} rows={2}>{(s) => <SlackCard set={s.slack_webhook_set} onSaved={(d) => settings.set(() => d)} />}</Loaded>
       </div>
+      <div id="company-pause"><CompanyPauses tz={me.tz} /></div>
     </>
   );
 }

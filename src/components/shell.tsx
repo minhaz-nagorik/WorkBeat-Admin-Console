@@ -3,9 +3,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { call, usePoll } from '@/lib/client';
-import { dateOnly, startOfToday } from '@/lib/time';
+import { dateOnly, startOfToday, when } from '@/lib/time';
+import { label } from '@/lib/labels';
 import type { Change, Me, StatusInfo } from '@/lib/types';
-import type { navFor } from '@/lib/nav';
+import { can, type navFor } from '@/lib/nav';
 import { Logo, Icon } from './icons';
 import { CHANGED } from './pending';
 import { Confirm } from './confirm';
@@ -91,6 +92,7 @@ export function Shell({ me, nav, status, children }: {
         </header>
         <main className="content">
           {status && <Banner s={status} tz={tz} />}
+          {status?.company_pause && <PauseBanner p={status.company_pause} tz={tz} me={me} />}
           {sent && (
             <div className="notice ok row between" role="status">
               <span>Sent for approval: {sent.summary}. Nothing changes until another staff member approves it. <Link href="/staff/approvals">See Approvals</Link></span>
@@ -123,6 +125,20 @@ function Banner({ s, tz }: { s: StatusInfo; tz: string }) {
     return <div className="notice info" role="status"><span><b>Trial:</b> {days === 1 ? '1 day' : `${days} days`} left.</span></div>;
   }
   return null;
+}
+
+// A company-wide pause, in force or coming (B38). It names where to change it for those who can.
+function PauseBanner({ p, tz, me }: { p: NonNullable<StatusInfo['company_pause']>; tz: string; me: Me }) {
+  const href = me.role === 'company_admin' ? '/company-settings#company-pause' : can(me, 'employees.edit') ? '/employees?company_pause=1' : null;
+  return (
+    <div className={`notice ${p.status === 'active' ? 'warn' : 'info'}`} role="status">
+      <span>
+        <b>{p.status === 'active' ? 'Monitoring is paused for everyone' : 'Monitoring will pause for everyone'}</b>{' '}
+        ({label('companyPauseReason', p.reason)}){p.status === 'active' ? <> until {when(p.ends_at, tz)}.</> : <>: {when(p.starts_at, tz)} to {when(p.ends_at, tz)}.</>}
+        {href && <> <Link href={href}>Change or end it</Link></>}
+      </span>
+    </div>
+  );
 }
 
 // Light or dark; with no choice saved the OS setting applies (CSS prefers-color-scheme).

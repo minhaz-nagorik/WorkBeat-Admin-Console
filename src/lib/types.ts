@@ -18,6 +18,8 @@ export type StatusInfo = {
   status: CompanyStatus;
   suspended_reason: 'payment_failed' | 'staff' | null;
   trial_ends_at: string | null; expired_at: string | null; blocking_ends_at: string | null;
+  // The company-wide pause in force, else the next one (B38).
+  company_pause?: { id: string; starts_at: string; ends_at: string; reason: string; status: 'active' | 'scheduled' } | null;
 };
 
 // A change someone asked for, waiting for a Company Admin (maker-checker).
