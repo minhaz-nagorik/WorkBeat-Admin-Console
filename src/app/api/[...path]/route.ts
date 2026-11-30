@@ -41,7 +41,7 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
 
 function setSession(r: NextResponse, token: string, expiresAt: string) {
   r.cookies.set(SESSION_COOKIE, token, {
-    httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', expires: new Date(expiresAt),
+    httpOnly: true, secure: process.env.APP_URL?.startsWith('https') ?? false, sameSite: 'lax', path: '/', expires: new Date(expiresAt),
   });
 }
 
