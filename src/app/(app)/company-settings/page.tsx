@@ -24,7 +24,7 @@ export default function CompanySettings() {
       <PageHead title="Company settings" sub={me.company?.name} />
       <div className="grid g2">
         <Loaded s={settings} rows={3}>{(s) => <CompanyForm s={s} onSaved={(d) => settings.set(() => d)} />}</Loaded>
-        <DomainCard />
+        {/* Custom domain card (DomainCard) hidden for now. */}
         <Loaded s={settings} rows={2}>{(s) => <SlackCard set={s.slack_webhook_set} onSaved={(d) => settings.set(() => d)} />}</Loaded>
       </div>
       <div id="company-pause"><CompanyPauses tz={me.tz} /></div>

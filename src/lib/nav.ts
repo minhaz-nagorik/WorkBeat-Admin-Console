@@ -28,12 +28,11 @@ export const NAV: { group: string; items: Item[] }[] = [
     { href: '/team', label: 'Team & roles', icon: 'team', needs: [A] },
     { href: '/company-settings', label: 'Company settings', icon: 'company', needs: [A] },
   ] },
+  // Custom domains (/staff/domains) and Agent releases (/staff/releases) are hidden for now: out of the menu, so allowed() refuses them too.
   { group: 'WorkBeat staff', items: [
     { href: '/staff/companies', label: 'Companies', icon: 'admin', needs: [S] },
     { href: '/staff/licences', label: 'Licences and tokens', icon: 'pricing', needs: [S] },
-    { href: '/staff/domains', label: 'Custom domains', icon: 'company', needs: [S] },
     { href: '/staff/private-sites', label: 'Private sites', icon: 'blocklist', needs: [S] },
-    { href: '/staff/releases', label: 'Agent releases', icon: 'deployment', needs: [S] },
     { href: '/staff/admins', label: 'Company admins', icon: 'team', needs: [S] },
     { href: '/staff/team', label: 'Staff team', icon: 'admin', needs: [S] },
     { href: '/staff/approvals', label: 'Approvals', icon: 'admin', needs: [S] },

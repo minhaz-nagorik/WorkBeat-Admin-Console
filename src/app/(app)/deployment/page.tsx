@@ -6,7 +6,7 @@ import { call, message } from '@/lib/client';
 import { label } from '@/lib/labels';
 import { Loaded, PageHead, useData } from '@/lib/use-data';
 import { markStep, RolloutCard, SetupChecklist } from '@/components/deploy';
-import { Install, StepHead } from '@/components/downloads';
+import { StepHead } from '@/components/downloads';
 
 type License = { key_masked: string; plan: string; seat_limit: number | null; seats_used: number; key_reset_at: string | null };
 
@@ -15,7 +15,7 @@ export default function Deployment() {
   const lic = useData<License>('/v1/license');
   return (
     <>
-      <PageHead title="Deployment" sub="Put WorkBeat on your company computers in three steps." />
+      <PageHead title="Deployment" sub="Put WorkBeat on your company computers in two steps." />
       <SetupChecklist />
       <div className="card stack" id="key">
         <StepHead n={1} title="Get your licence key" sub="WorkBeat Setup asks for it so it knows the computer belongs to your company. It is the only key you need." />
@@ -36,10 +36,8 @@ export default function Deployment() {
           </div>
         )}</Loaded>
       </div>
-      <Install />
       <Uninstall />
-      <MinVersion />
-      <RolloutCard head={<StepHead n={3} title="Check your computers" sub="Click a row to see those computers." />} />
+      <RolloutCard head={<StepHead n={2} title="Check your computers" sub="Click a row to see those computers." />} />
     </>
   );
 }
