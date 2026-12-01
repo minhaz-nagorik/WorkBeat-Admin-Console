@@ -10,9 +10,10 @@ import { useData, useRefresh } from '@/lib/use-data';
 import { pct } from '@/lib/format';
 
 const SETUP_EVENT = 'workbeat:setup';
+// The setup kits are on the landing page, not in the console (checklist-landing-download).
+const DOWNLOAD_URL = 'https://tryworkbeat.com/#download';
 const STEP_LINK: Record<string, string> = {
-  download_downloader: '/deployment#downloads', copy_license_key: '/deployment#key',
-  install_first_device: '/deployment#install', first_device_seen: '/devices',
+  copy_license_key: '/deployment#key', install_first_device: '/overview#guides', first_device_seen: '/devices',
 };
 
 /** Tick a manual checklist step; a failure never blocks the download or copy. */
@@ -41,7 +42,10 @@ export function SetupChecklist({ refresh }: { refresh?: number } = {}) {
         {s.data.map((x, i) => (
           <li key={x.step} className={`step ${x.done ? 'done' : i === now ? 'now' : ''}`}>
             <span className="c" aria-hidden="true">{x.done ? '✓' : i + 1}</span>
-            <span><Link href={STEP_LINK[x.step] ?? '/deployment'}>{label('setupStep', x.step)}</Link>
+            <span>{x.step === 'download_downloader'
+              ? <a href={DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" onClick={() => { markStep('download_downloader').catch(() => {}); }}>
+                  {label('setupStep', x.step)}<span className="sr-only"> (opens tryworkbeat.com in a new tab)</span></a>
+              : <Link href={STEP_LINK[x.step] ?? '/deployment'}>{label('setupStep', x.step)}</Link>}
               <span className="sr-only">{x.done ? ' (done)' : ' (not done yet)'}</span></span>
           </li>
         ))}
