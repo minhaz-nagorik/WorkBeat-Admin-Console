@@ -6,6 +6,7 @@ import { useMe } from '@/lib/me';
 import { Loaded, PageHead, useData, useRefresh } from '@/lib/use-data';
 import { hm } from '@/lib/format';
 import { RolloutCard } from '@/components/deploy';
+import { GuideVideo } from '@/components/guide-video';
 import { AlertTable, ap, clock, presetRange, RangePicker, rangeLabel, SplitDonut, type Alert, type Range } from '@/components/reports/kit';
 
 type Dash = {
@@ -38,6 +39,7 @@ export default function Overview() {
           <button className="btn sm" onClick={refresh} disabled={busy}>{busy ? 'Refreshing…' : 'Refresh'}</button>
         </div>
       } />
+      <GuideVideo />
       <Loaded s={dash} rows={4}>{(d) => (
         <>
           <div className="grid gstats">
