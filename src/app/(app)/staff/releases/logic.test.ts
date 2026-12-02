@@ -22,10 +22,9 @@ test('minimum comes from the newest live agent release', () => {
   assert.equal(state(rs[2], rs), 'Supported');
 });
 
-test('publish form refuses a minimum above the version and macOS without universal or signature', () => {
-  const base = { platform: 'windows', arch: 'x64', version: '1.0.5', min_supported: '1.0.6', signature: '', file: {} };
-  assert.ok(check(base).min_supported);
-  assert.deepEqual(check({ ...base, min_supported: '1.0.5' }), {});
-  const mac = check({ ...base, min_supported: '1.0.5', platform: 'macos', arch: 'x64' });
-  assert.ok(mac.arch && mac.signature);
+test('publish form needs only a platform and an x.y.z version', () => {
+  assert.deepEqual(check({ platform: 'macos', version: '1.4.0' }), {});
+  assert.deepEqual(check({ platform: 'windows', version: ' 1.4.0 ' }), {});
+  assert.ok(check({ platform: 'macos', version: '1.4' }).version);
+  assert.ok(check({ platform: 'linux', version: '1.4.0' }).platform);
 });

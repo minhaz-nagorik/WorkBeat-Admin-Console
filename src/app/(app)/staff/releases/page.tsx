@@ -29,19 +29,19 @@ export default function StaffReleases() {
 
   return (
     <>
-      <PageHead title="Agent releases" sub="Installers available to customers. Computers below the minimum version are flagged as outdated."
+      <PageHead title="Agent releases" sub="Publishing a version makes it required: every older computer of that platform updates itself to it."
         right={<button className="btn pri" onClick={() => setPublishing(true)}>Publish release</button>} />
       {note && <div className={`notice ${note.ok ? 'ok' : 'warn'}`} role="status">{note.text}</div>}
       <Loaded s={s}>{(rs) => (
         <>
           <div className="card stack">
-            <h2>Minimum supported version</h2>
+            <h2>Required version</h2>
             <div className="grid g2">
               {(['macos', 'windows'] as const).map((p) => (
-                <div key={p} className="stat"><span className="label">{label('os', p)} minimum</span><span className="v mono">{minimum(rs, p) ?? 'None yet'}</span></div>
+                <div key={p} className="stat"><span className="label">{label('os', p)}</span><span className="v mono">{minimum(rs, p) ?? 'None yet'}</span></div>
               ))}
             </div>
-            <p className="small muted">Set by the newest live agent release of each platform. Computers below it are flagged outdated and update themselves.</p>
+            <p className="small muted">The newest live agent release of each platform. Computers below it are flagged outdated and update themselves.</p>
           </div>
           <div className="card stack">
             <div className="toolbar">{L.search('Search releases')}</div>
@@ -62,7 +62,7 @@ export default function StaffReleases() {
                           <td><span className={`pill ${PILL[st]}`}>{st}</span></td>
                           <td>{st !== 'Withdrawn' && (
                             <ConfirmButton label="Withdraw" onConfirm={() => withdraw(r)}
-                              question={`Withdraw ${name(r)}? It will no longer be offered for download or update.`} />
+                              question={`Withdraw ${name(r)}? It will no longer be offered for download or update. Computers already on ${r.version} stay on it.`} />
                           )}</td>
                         </tr>
                       );
@@ -75,51 +75,35 @@ export default function StaffReleases() {
         </>
       )}</Loaded>
       <PublishDialog open={publishing} onClose={() => setPublishing(false)}
-        onDone={(r) => { setPublishing(false); setNote({ ok: true, text: `${name(r)} is published.` }); s.reload(); }} />
+        onDone={(text) => { setPublishing(false); setNote({ ok: true, text }); s.reload(); }} />
     </>
   );
 }
 
-async function sha256(f: File) {
-  const h = await crypto.subtle.digest('SHA-256', await f.arrayBuffer());
-  return Array.from(new Uint8Array(h), (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-function PublishDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (r: Release) => void }) {
-  const blank = { product: 'agent', platform: 'macos', arch: 'universal', version: '', min_supported: '', signature: '', release_notes: '' };
+function PublishDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (text: string) => void }) {
+  const blank = { platform: 'macos' as Release['platform'], version: '', release_notes: '' };
   const [f, setF] = useState(blank);
-  const [file, setFile] = useState<File | null>(null);
   const [err, setErr] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState<string | null>(null);
-  const [uploadFailed, setUploadFailed] = useState(false);
-  useEffect(() => { if (open) { setF(blank); setFile(null); setErr({}); setUploadFailed(false); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  const set = (k: keyof typeof blank) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (open) { setF(blank); setErr({}); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const os = label('os', f.platform);
+  const v = f.version.trim();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const fe = check({ ...f, file });
+    const fe = check(f);
     setErr(fe);
-    if (Object.keys(fe).length || !file) return;
-    setUploadFailed(false);
-    const { product, platform, arch, version } = f;
-    setBusy('Uploading…');
-    const u = await call<{ upload_url: string; storage_path: string }>('POST', '/v1/staff/agent-releases/upload-url', { product, platform, arch, version });
-    if (!u.ok) { setBusy(null); return setErr({ form: u.status === 409 ? 'This version is already published for that platform.' : message(u.status, u.err.code) }); }
-    // Signed storage URL, straight from the browser; never logged or kept (rule 4).
-    const put = await fetch(u.data.upload_url, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: file }).catch(() => null);
-    if (!put?.ok) { setBusy(null); setUploadFailed(true); return setErr({ form: 'The upload failed. Nothing was published.' }); }
-    setBusy('Publishing…');
-    const r = await call<Release>('POST', '/v1/staff/agent-releases', {
-      product, platform, arch, version, min_supported: f.min_supported, storage_path: u.data.storage_path,
-      sha256: await sha256(file), size_bytes: file.size,
-      ...(platform === 'macos' && { signature: f.signature.trim() }), // Windows MSIs are unsigned (W35): omitted
-      ...(f.release_notes.trim() && { release_notes: f.release_notes.trim() }),
+    if (Object.keys(fe).length) return;
+    setBusy(true);
+    // The API finds the build developers uploaded to R2 and hashes it (B40); nothing is uploaded here.
+    const r = await call<Release[]>('POST', '/v1/staff/agent-releases', {
+      platform: f.platform, version: v, ...(f.release_notes.trim() && { release_notes: f.release_notes.trim() }),
     });
-    setBusy(null);
+    setBusy(false);
     if (isPending(r)) return onClose();
-    if (r.ok) return onDone(r.data);
+    if (r.ok) return onDone(`${os} ${v} is published. Older ${os} computers will update to it.`);
     if (r.status === 409) return setErr({ form: 'This version is already published for that platform.' });
-    if (r.status === 422 || r.status === 400) return setErr({ form: 'The API refused this release: check the architecture, versions and that the file finished uploading.' });
+    if (r.status === 422) return setErr({ version: `No ${os} ${v} build is uploaded yet. A developer uploads it with pnpm upload-agent.` });
     setErr({ form: message(r.status, r.err.code) });
   }
 
@@ -127,44 +111,23 @@ function PublishDialog({ open, onClose, onDone }: { open: boolean; onClose: () =
     <Modal title="Publish release" open={open} onClose={onClose}>
       <form method="post" className="stack" onSubmit={submit} noValidate>
         <div className="grid g2">
-          <div className="field"><label htmlFor="rl-product">Product</label>
-            <select id="rl-product" value={f.product} onChange={set('product')}>
-              <option value="agent">{label('product', 'agent')}</option><option value="downloader">{label('product', 'downloader')}</option>
-            </select></div>
           <div className="field"><label htmlFor="rl-platform">Platform</label>
-            <select id="rl-platform" value={f.platform} onChange={(e) => setF({ ...f, platform: e.target.value, arch: e.target.value === 'macos' ? 'universal' : 'x64' })}>
+            <select id="rl-platform" value={f.platform} aria-invalid={!!err.platform}
+              onChange={(e) => setF({ ...f, platform: e.target.value as Release['platform'] })}>
               <option value="macos">macOS</option><option value="windows">Windows</option>
-            </select></div>
-        </div>
-        <div className="field"><label htmlFor="rl-arch">Architecture</label>
-          <select id="rl-arch" value={f.arch} onChange={set('arch')} disabled={f.platform === 'macos'} aria-invalid={!!err.arch}>
-            {f.platform === 'macos' ? <option value="universal">{label('arch', 'universal')}</option>
-              : <><option value="x64">{label('arch', 'x64')}</option><option value="arm64">{label('arch', 'arm64')}</option></>}
-          </select>
-          {f.platform === 'macos' && <span className="hint">macOS releases are always Universal.</span>}
-          {err.arch && <span className="err" role="alert">{err.arch}</span>}
-        </div>
-        <div className="grid g2">
-          <Field id="rl-version" label="Version" placeholder="1.0.5" required value={f.version} error={err.version} onChange={set('version')} />
-          <Field id="rl-min" label="Minimum supported" placeholder="1.0.3" required value={f.min_supported} error={err.min_supported}
-            hint="Not above the version." onChange={set('min_supported')} />
-        </div>
-        <div className="field"><label htmlFor="rl-file">Installer file</label>
-          <input id="rl-file" type="file" accept=".pkg,.dmg,.msi,.exe" aria-invalid={!!err.file} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-          {err.file && <span className="err" role="alert">{err.file}</span>}
-        </div>
-        {f.platform === 'macos' && (
-          <div className="field"><label htmlFor="rl-sig">Signature</label>
-            <textarea id="rl-sig" rows={3} className="mono" value={f.signature} onChange={set('signature')} aria-invalid={!!err.signature} />
-            {err.signature ? <span className="err" role="alert">{err.signature}</span> : <span className="hint">Required for macOS. Windows installers are unsigned.</span>}
+            </select>
+            {err.platform && <span className="err" role="alert">{err.platform}</span>}
           </div>
-        )}
+          <Field id="rl-version" label="Version" placeholder="1.4.0" required value={f.version} error={err.version}
+            hint="The build a developer uploaded." onChange={(e) => setF({ ...f, version: e.target.value })} />
+        </div>
         <div className="field"><label htmlFor="rl-notes">Release notes (optional)</label>
-          <textarea id="rl-notes" rows={3} value={f.release_notes} onChange={set('release_notes')} /></div>
+          <textarea id="rl-notes" rows={3} value={f.release_notes} onChange={(e) => setF({ ...f, release_notes: e.target.value })} /></div>
+        <p className="notice warn">Every {os} computer on an older version will update itself to {v || 'this version'}. This goes to all companies.</p>
         {err.form && <div className="err" role="alert">{err.form}</div>}
         <div className="mf">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn pri" disabled={!!busy}>{busy ?? (uploadFailed ? 'Retry upload' : 'Upload and publish')}</button>
+          <button className="btn pri" disabled={busy}>{busy ? 'Publishing…' : 'Publish'}</button>
         </div>
       </form>
     </Modal>

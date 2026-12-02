@@ -29,15 +29,10 @@ export function state(r: Release, rs: Release[]): 'Current' | 'Supported' | 'Wit
   return newer ? 'Supported' : 'Current';
 }
 
-/** Field errors of the publish form, before anything is sent. */
-export function check(f: { platform: string; arch: string; version: string; min_supported: string; signature: string; file: unknown }) {
+/** Field errors of the publish form, before anything is sent (A26: platform and version only). */
+export function check(f: { platform: string; version: string }) {
   const e: Record<string, string> = {};
-  if (!VERSION.test(f.version)) e.version = 'Use the form 1.2.3.';
-  if (!VERSION.test(f.min_supported)) e.min_supported = 'Use the form 1.2.3.';
-  else if (VERSION.test(f.version) && cmp(f.min_supported, f.version) > 0) e.min_supported = "The minimum can't be above the version.";
-  if (f.platform === 'macos' && f.arch !== 'universal') e.arch = 'macOS releases are Universal.';
-  if (f.platform === 'windows' && !['x64', 'arm64'].includes(f.arch)) e.arch = 'Pick x64 or ARM64.';
-  if (f.platform === 'macos' && !f.signature.trim()) e.signature = 'macOS releases need a signature.';
-  if (!f.file) e.file = 'Choose the installer file.';
+  if (!['macos', 'windows'].includes(f.platform)) e.platform = 'Pick macOS or Windows.';
+  if (!VERSION.test(f.version.trim())) e.version = 'Use the form 1.2.3.';
   return e;
 }
