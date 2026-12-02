@@ -103,7 +103,9 @@ function PublishDialog({ open, onClose, onDone }: { open: boolean; onClose: () =
     if (isPending(r)) return onClose();
     if (r.ok) return onDone(`${os} ${v} is published. Older ${os} computers will update to it.`);
     if (r.status === 409) return setErr({ form: 'This version is already published for that platform.' });
-    if (r.status === 422) return setErr({ version: `No ${os} ${v} build is uploaded yet. A developer uploads it with pnpm upload-agent.` });
+    if (r.status === 422 && r.err.fields?.includes('version')) {
+      return setErr({ version: `No ${os} ${v} build is uploaded yet. A developer uploads it with pnpm upload-agent.` });
+    }
     setErr({ form: message(r.status, r.err.code) });
   }
 

@@ -19,7 +19,7 @@ Publish release SHALL take only the platform (macOS or Windows), the version (`x
 
 ### Requirement: The page explains a refused publish
 <!-- source: B40 · A4 -->
-A `422` SHALL read that no build is uploaded for that platform and version yet and that a developer uploads it with `pnpm upload-agent`; a `409` MUST read "This version is already published for that platform".
+A `422` whose `fields` name `version` SHALL read that no build is uploaded for that platform and version yet and that a developer uploads it with `pnpm upload-agent`; a `409` MUST read "This version is already published for that platform".
 
 #### Scenario: Nothing uploaded
 - **WHEN** the API answers `422` to a publish of Windows 1.5.0
