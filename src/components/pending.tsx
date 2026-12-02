@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { call, type CallResult } from '@/lib/client';
 import { useData } from '@/lib/use-data';
 import { useMe } from '@/lib/me';
@@ -22,14 +22,24 @@ export const CHANGED = 'wb:changes';
 
 /**
  * "Waiting for approval" card for one kind of record: members see their own requests, which they
- * can cancel; Company Admins see everyone's, with a link to Approvals.
+ * can cancel; Company Admins see everyone's, with a link to Approvals. With `staff`, the staff changes of
+ * one resource (A26): every staff member sees all of them and reviews on Staff approvals.
  */
-export function PendingList({ resource, onChange }: { resource: string | string[]; onChange?: () => void }) {
+export function PendingList({ resource, onChange, staff }: { resource: string | string[]; onChange?: () => void; staff?: boolean }) {
   const me = useMe();
-  const seen = me.role !== 'super_admin';
   const kinds = Array.isArray(resource) ? resource : [resource];
-  const s = useData<Change[]>(seen ? '/v1/changes?status=pending' : null, { poll: true }); // members get their own only
+  const base = staff ? '/v1/staff/changes' : '/v1/changes';
+  const url = staff ? `${base}?status=pending&resource=${kinds[0]}` : me.role !== 'super_admin' ? `${base}?status=pending` : null;
+  const s = useData<Change[]>(url, { poll: true }); // members get their own only
   const mine = (s.data ?? []).filter((c) => kinds.includes(c.resource)); // the API filters one resource at a time
+  const reviewer = staff || me.role === 'company_admin';
+  const approvals = staff ? '/staff/approvals' : '/approvals';
+  const ids = mine.map((c) => c.id).join();
+  const was = useRef(ids);
+  useEffect(() => { // a change left the list (decided elsewhere): the page's own data may have moved
+    if (was.current.split(',').some((id) => id && !ids.split(',').includes(id))) onChange?.();
+    was.current = ids;
+  }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
   const hint = me.role === 'member' && <p className="small muted">Changes you make here wait for a Company Admin’s approval.</p>;
   const { reload } = s;
   useEffect(() => {
@@ -40,7 +50,7 @@ export function PendingList({ resource, onChange }: { resource: string | string[
   if (!mine.length) return hint || null;
 
   async function cancel(c: Change) {
-    await call('DELETE', `/v1/changes/${c.id}`); // a 409 means it was decided meanwhile: the reload shows that
+    await call('DELETE', `${base}/${c.id}`); // a 409 means it was decided meanwhile: the reload shows that
     await s.reload(); onChange?.();
   }
 
@@ -49,7 +59,7 @@ export function PendingList({ resource, onChange }: { resource: string | string[
     <div className="card stack" role="region" aria-label="Waiting for approval">
       <div className="cardhead">
         <h2>Waiting for approval</h2>
-        <Link className="small" href="/approvals">{me.role === 'company_admin' ? 'Review on Approvals' : 'All my requests'}</Link>
+        <Link className="small" href={approvals}>{reviewer ? 'Review on Approvals' : 'All my requests'}</Link>
       </div>
       <div className="tablewrap">
         <table>
@@ -60,7 +70,7 @@ export function PendingList({ resource, onChange }: { resource: string | string[
                 <td>{c.summary}<div className="small muted">Asked by {c.requested_by.name}, {when(c.requested_at, me.tz)}</div></td>
                 <td>{c.requested_by.id === me.id
                   ? <ConfirmButton label="Cancel request" question="Cancel this request? Nothing changes." onConfirm={() => cancel(c)} />
-                  : me.role === 'company_admin' ? <Link className="btn sm" href="/approvals">Review</Link> : null}</td>
+                  : reviewer ? <Link className="btn sm" href={approvals}>Review</Link> : null}</td>
               </tr>
             ))}
           </tbody>

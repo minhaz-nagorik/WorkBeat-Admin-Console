@@ -1,9 +1,7 @@
 'use client';
-import { isPending, SENT } from '@/components/pending';
 import { useState } from 'react';
 import Link from 'next/link';
 import { call, message } from '@/lib/client';
-import { label } from '@/lib/labels';
 import { Loaded, PageHead, useData } from '@/lib/use-data';
 import { markStep, RolloutCard, SetupChecklist } from '@/components/deploy';
 import { Install, StepHead } from '@/components/downloads';
@@ -38,7 +36,6 @@ export default function Deployment() {
       </div>
       <Install />
       <Uninstall />
-      <MinVersion />
       <RolloutCard head={<StepHead n={3} title="Check your computers" sub="Click a row to see those computers." />} />
     </>
   );
@@ -88,50 +85,5 @@ function Uninstall() {
         <div className="code">msiexec /x {'{ProductCode}'} UNINSTALL_TOKEN=&lt;token&gt; /qn /norestart</div>
         <p className="small muted">Mac: the uninstall command is not published yet.</p></div>
     </div>
-  );
-}
-
-function MinVersion() {
-  const v = useData<Record<'macos' | 'windows', string[]>>('/v1/agent-versions');
-  const [pick, setPick] = useState<string | null>(null);
-  const [saved, setSaved] = useState<string | null | undefined>(undefined);
-  const lic = useData<{ min_agent_version: string | null }>('/v1/license');
-  const current = saved !== undefined ? saved : lic.data?.min_agent_version;
-  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    if (pick === null) return;
-    setBusy(true); setNote(null);
-    const r = await call<{ min_agent_version: string | null }>('PUT', '/v1/deployment/min-agent-version', { min_agent_version: pick || null });
-    setBusy(false);
-    if (isPending(r)) { setPick(null); return setNote({ ok: true, text: SENT }); }
-    if (r.ok) { setSaved(r.data.min_agent_version); setPick(null); return setNote({ ok: true, text: 'Minimum version saved.' }); }
-    setNote({ ok: false, text: r.status === 422 ? 'That version is above the newest release. Pick one from the list.' : message(r.status, r.err.code) });
-  }
-
-  return (
-    <form className="card stack" onSubmit={save}>
-      <div><h2>Minimum agent version</h2>
-        <p className="small muted">Computers below this version show as {label('badge', 'outdated')} on Devices and update themselves.</p></div>
-      <Loaded s={v} rows={1}>{(vs) => !vs.macos.length && !vs.windows.length ? <p className="small muted">No agent versions are released yet.</p> : (
-        <div className="row" style={{ alignItems: 'flex-end' }}>
-          <div className="field" style={{ maxWidth: 280 }}>
-            <label htmlFor="minver">Minimum version</label>
-            <select id="minver" value={pick ?? '__'} onChange={(e) => setPick(e.target.value)}>
-              <option value="__" disabled>Choose a version</option>
-              <option value="">No minimum</option>
-              {(['windows', 'macos'] as const).map((os) => vs[os].length > 0 && (
-                <optgroup key={os} label={label('os', os)}>{vs[os].map((x) => <option key={x} value={x}>{x}</option>)}</optgroup>
-              ))}
-            </select>
-          </div>
-          <button className="btn pri" disabled={busy || pick === null}>{busy ? 'Saving…' : 'Save'}</button>
-        </div>
-      )}</Loaded>
-      {current !== undefined && <p className="small">Now: {current ?? 'no minimum'}</p>}
-      {note && <div className={`notice ${note.ok ? 'ok' : 'warn'}`} role="status">{note.text}</div>}
-    </form>
   );
 }

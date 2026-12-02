@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { call, message } from '@/lib/client';
 import { markStep } from './deploy';
 
-type Download = { product: 'agent' | 'downloader'; platform: 'macos' | 'windows'; arch: string; version: string; size_bytes: number; url: string };
+type Download = { product: 'agent' | 'downloader'; platform: 'macos' | 'windows'; version: string; size_bytes: number; url: string };
 type Meta = Omit<Download, 'url'>;
 
 export const StepHead = ({ n, title, sub }: { n: number; title: string; sub?: string }) => (
@@ -14,15 +14,14 @@ export const StepHead = ({ n, title, sub }: { n: number; title: string; sub?: st
 const strip = (l: Download[]): Meta[] => l.map((d) => { const m: Meta & { url?: string } = { ...d }; delete m.url; return m; });
 const mb = (b: number) => `${(b / 1048576).toFixed(1)} MB`;
 
-const SLOTS: [Download['product'], Download['platform'], string | null, string][] = [
-  ['downloader', 'windows', null, 'WorkBeat Setup for Windows'],
-  ['downloader', 'macos', null, 'WorkBeat Setup for Mac'],
-  ['agent', 'windows', 'x64', 'WorkBeat agent for Windows (Intel/AMD)'],
-  ['agent', 'windows', 'arm64', 'WorkBeat agent for Windows (ARM)'],
-  ['agent', 'macos', 'universal', 'WorkBeat agent for Mac'],
+// One agent per platform (A27, B41).
+const SLOTS: [Download['product'], Download['platform'], string][] = [
+  ['downloader', 'windows', 'WorkBeat Setup for Windows'],
+  ['downloader', 'macos', 'WorkBeat Setup for Mac'],
+  ['agent', 'windows', 'WorkBeat agent for Windows'],
+  ['agent', 'macos', 'WorkBeat agent for Mac'],
 ];
-const find = <T extends Meta>(list: T[], [p, os, arch]: (typeof SLOTS)[number]) =>
-  list.find((d) => d.product === p && d.platform === os && (!arch || d.arch === arch));
+const find = <T extends Meta>(list: T[], [p, os]: (typeof SLOTS)[number]) => list.find((d) => d.product === p && d.platform === os);
 
 export function Install({ itAdmin = false }: { itAdmin?: boolean }) {
   // Links are signed and short-lived: keep only the metadata, fetch a fresh link on click.
@@ -67,14 +66,14 @@ export function Install({ itAdmin = false }: { itAdmin?: boolean }) {
             {SLOTS.map((slot) => {
               const d = meta && find(meta, slot);
               return (
-                <tr key={slot[3]}>
-                  <td>{slot[3]}{slot[0] === 'agent' && <div className="small muted">Only needed to repair or update by hand. WorkBeat Setup installs it.</div>}</td>
+                <tr key={slot[2]}>
+                  <td>{slot[2]}{slot[0] === 'agent' && <div className="small muted">Only needed to repair or update by hand. WorkBeat Setup installs it.</div>}</td>
                   {!meta ? <td colSpan={3} className="muted small">{failed ? message(failed, '') : 'Loading…'}</td>
                     : !d ? <td colSpan={3} className="muted small">Not available yet</td> : (
                       <>
                         <td className="mono">{d.version}</td>
                         <td className="num">{mb(d.size_bytes)}</td>
-                        <td><button className="btn sm" onClick={() => download(slot)}>Download<span className="sr-only"> {slot[3]}</span></button></td>
+                        <td><button className="btn sm" onClick={() => download(slot)}>Download<span className="sr-only"> {slot[2]}</span></button></td>
                       </>
                     )}
                 </tr>

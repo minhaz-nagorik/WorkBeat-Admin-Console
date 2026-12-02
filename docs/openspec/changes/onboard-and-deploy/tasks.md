@@ -2,6 +2,7 @@
 > Capabilities: `setup-checklist · deployment-page · rollout-status`
 > The requirements are in [`specs/`](specs/). Run `cd docs && openspec show onboard-and-deploy`.
 > Design: [design.md](design.md) · [design/README.md](../../../design/README.md) · Decisions: [admin-decisions.md](../../../decisions/admin-decisions.md).
+> **A27 (2 Dec 2026) amends this change:** every computer updates to the newest release, so Deployment has no minimum agent version. See [`publish-agent-by-version`](../publish-agent-by-version/specs/publish-agent-by-version/spec.md).
 
 ## 1. setup-checklist
 

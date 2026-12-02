@@ -55,7 +55,6 @@ const MAPS = {
   domainStatus: { pending: 'Waiting for WorkBeat approval', active: 'Active', failed: 'Not approved' },
   // staff
   suspendedReason: { staff: 'By WorkBeat', payment_failed: 'Payment failed' },
-  arch: { universal: 'Universal', x64: 'x64', arm64: 'ARM64' },
   product: { agent: 'WorkBeat agent', downloader: 'WorkBeat Setup' },
 } as const;
 

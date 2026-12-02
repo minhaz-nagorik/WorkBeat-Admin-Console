@@ -2,6 +2,7 @@
 > Capabilities: `staff-companies · staff-licences · staff-domains · agent-releases · staff-team`
 > The requirements are in [`specs/`](specs/). Run `cd docs && openspec show administer-platform`.
 > Design: [design.md](design.md) · [design/README.md](../../../design/README.md) · Decisions: [admin-decisions.md](../../../decisions/admin-decisions.md).
+> **A27 (2 Dec 2026) amends this change:** one agent per platform and one version at a time; releases have no architecture and no Withdraw. See [`publish-agent-by-version`](../publish-agent-by-version/specs/publish-agent-by-version/spec.md).
 
 ## 1. staff-companies
 

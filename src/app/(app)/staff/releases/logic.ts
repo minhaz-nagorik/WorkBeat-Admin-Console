@@ -1,8 +1,8 @@
 // Pure release rules for the Agent releases page (agent-releases spec). Tested in logic.test.ts.
 export type Release = {
-  id: string; product: 'agent' | 'downloader'; platform: 'macos' | 'windows'; arch: 'universal' | 'x64' | 'arm64';
+  id: string; product: 'agent' | 'downloader'; platform: 'macos' | 'windows';
   version: string; min_supported: string; sha256: string; signature: string | null; size_bytes: number;
-  release_notes: string | null; released_at: string; withdrawn_at: string | null;
+  release_notes: string | null; released_at: string;
 };
 
 export const VERSION = /^\d+\.\d+\.\d+$/;
@@ -14,25 +14,23 @@ export function cmp(a: string, b: string): number {
   return 0;
 }
 
-/** Global minimum per platform: greatest `min_supported` among live agent releases at that platform's highest version. */
-export function minimum(rs: Release[], platform: Release['platform']): string | null {
-  const live = rs.filter((r) => r.product === 'agent' && r.platform === platform && !r.withdrawn_at);
-  if (!live.length) return null;
-  const top = live.reduce((m, r) => (cmp(r.version, m) > 0 ? r.version : m), live[0].version);
-  return live.filter((r) => r.version === top).reduce((m, r) => (cmp(r.min_supported, m) > 0 ? r.min_supported : m), '0.0.0');
+/** Current = newest release of its product and platform; every older one is Replaced (only the newest is supported). */
+export function state(r: Release, rs: Release[]): 'Current' | 'Replaced' {
+  const newer = rs.some((o) => o.product === r.product && o.platform === r.platform && cmp(o.version, r.version) > 0);
+  return newer ? 'Replaced' : 'Current';
 }
 
-/** Current = newest live release of its product, platform and architecture; Withdrawn; else Supported. */
-export function state(r: Release, rs: Release[]): 'Current' | 'Supported' | 'Withdrawn' {
-  if (r.withdrawn_at) return 'Withdrawn';
-  const newer = rs.some((o) => !o.withdrawn_at && o.product === r.product && o.platform === r.platform && o.arch === r.arch && cmp(o.version, r.version) > 0);
-  return newer ? 'Supported' : 'Current';
+/** The newest agent version of a platform, or null before its first release. */
+export function current(rs: Release[], platform: string): string | null {
+  return rs.filter((r) => r.product === 'agent' && r.platform === platform)
+    .reduce<string | null>((m, r) => (!m || cmp(r.version, m) > 0 ? r.version : m), null);
 }
 
-/** Field errors of the publish form, before anything is sent (A26: platform and version only). */
-export function check(f: { platform: string; version: string }) {
+/** Field errors of the publish form, before anything is sent (A26), given the platform's current version (B41). */
+export function check(f: { platform: string; version: string }, now: string | null = null) {
   const e: Record<string, string> = {};
   if (!['macos', 'windows'].includes(f.platform)) e.platform = 'Pick macOS or Windows.';
   if (!VERSION.test(f.version.trim())) e.version = 'Use the form 1.2.3.';
+  else if (now && cmp(f.version.trim(), now) <= 0) e.version = `Use a version above ${now}, the current release.`;
   return e;
 }
