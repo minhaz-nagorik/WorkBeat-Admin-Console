@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { call } from '@/lib/client';
 import { label } from '@/lib/labels';
-import { Field, PASSWORD_HINT, checkPassword, tooMany, useCooldown } from '@/components/form';
+import { Field, PasswordField, PASSWORD_HINT, checkPassword, tooMany, useCooldown } from '@/components/form';
 import { Logo } from '@/components/icons';
 import type { Me, Role } from '@/lib/types';
 import { SignIn, useTokenFromUrl } from '../sign-in/sign-in';
@@ -71,7 +71,7 @@ export default function Invite() {
               <p className="muted">Create your account for <b>{inv.email}</b>.</p>
               {(msg || wait > 0) && <div className="notice warn" role="alert">{wait > 0 ? tooMany(wait) : msg}</div>}
               <Field id="name" label="Your name" autoComplete="name" error={errs.name} value={name} onChange={(e) => setName(e.target.value)} />
-              <Field id="password" label="Password" type="password" autoComplete="new-password" hint={PASSWORD_HINT} error={errs.password} value={pw} onChange={(e) => setPw(e.target.value)} />
+              <PasswordField id="password" label="Password" autoComplete="new-password" hint={PASSWORD_HINT} error={errs.password} value={pw} onChange={(e) => setPw(e.target.value)} />
               <button className="btn pri" disabled={busy || wait > 0}>Create account</button>
             </form>
           )}

@@ -134,6 +134,10 @@ tr.click:hover td { background: var(--surface-2); }
 .field .hint { font-size: 12px; color: var(--muted); }
 input[type=text], input[type=email], input[type=number], select, textarea { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; width: 100%; min-width: 0; }
 .combo { position: relative; }
+.pw { position: relative; }
+.pw input { padding-right: 36px; }
+.pw-toggle { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 34px; border: 0; background: transparent; color: var(--muted); cursor: pointer; display: grid; place-items: center; border-radius: 0 6px 6px 0; }
+.pw-toggle:hover { color: var(--fg); }
 .combo input { padding-right: 32px; }
 .combo-arrow { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 30px; border: 0; background: transparent; color: var(--muted); cursor: pointer; display: grid; place-items: center; border-radius: 0 6px 6px 0; }
 .combo-arrow:hover { color: var(--fg); }

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { call } from '@/lib/client';
-import { Field, tooMany, useCooldown } from '@/components/form';
+import { Field, PasswordField, tooMany, useCooldown } from '@/components/form';
 import { Logo } from '@/components/icons';
 import type { Me } from '@/lib/types';
 
@@ -59,7 +59,7 @@ export function SignIn({ company, next, expired, email: initialEmail = '' }: {
           <form method="post" className="stack" onSubmit={submitPassword}>
             <h1>Sign in</h1>
             <Field id="email" label="Email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-            <Field id="password" label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+            <PasswordField id="password" label="Password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
             <button className="btn pri" disabled={disabled}>{busy ? 'Signing in…' : 'Sign in'}</button>
             <button type="button" className="linkbtn small" style={{ alignSelf: 'flex-start' }} onClick={() => { setMsg(''); setStep({ kind: 'forgot' }); }}>Forgot password?</button>
           </form>

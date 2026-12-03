@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { call } from '@/lib/client';
 import { useMe } from '@/lib/me';
 import { landing } from '@/lib/nav';
-import { Field, PASSWORD_HINT, checkPassword, tooMany, useCooldown } from '@/components/form';
+import { PasswordField, PASSWORD_HINT, checkPassword, tooMany, useCooldown } from '@/components/form';
 
 export default function Account() {
   const me = useMe();
@@ -35,8 +35,8 @@ export default function Account() {
       <div className="pagehead"><div><h1>{forced ? 'Choose a new password' : 'Change password'}</h1><p>{forced ? 'You signed in with a temporary password. Choose your own password to continue.' : 'Changing it signs you out everywhere else.'}</p></div></div>
       <form method="post" className="card stack" style={{ maxWidth: 420 }} onSubmit={submit}>
         {(msg || wait > 0) && <div className={`notice ${msg?.ok ? 'ok' : 'warn'}`} role="status">{wait > 0 ? tooMany(wait) : msg?.text}</div>}
-        <Field id="current_password" label={forced ? "Temporary password" : "Current password"} type="password" autoComplete="current-password" error={errs.cur} value={cur} onChange={(e) => setCur(e.target.value)} />
-        <Field id="new_password" label="New password" type="password" autoComplete="new-password" hint={PASSWORD_HINT} error={errs.pw} value={pw} onChange={(e) => setPw(e.target.value)} />
+        <PasswordField id="current_password" label={forced ? "Temporary password" : "Current password"} autoComplete="current-password" error={errs.cur} value={cur} onChange={(e) => setCur(e.target.value)} />
+        <PasswordField id="new_password" label="New password" autoComplete="new-password" hint={PASSWORD_HINT} error={errs.pw} value={pw} onChange={(e) => setPw(e.target.value)} />
         <button className="btn pri" style={{ alignSelf: 'flex-start' }} disabled={busy || wait > 0}>Change password</button>
       </form>
     </>

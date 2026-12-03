@@ -14,6 +14,33 @@ export function Field({ id, label, error, hint, ...input }: React.InputHTMLAttri
   );
 }
 
+/** A password field, hidden until its button shows it as text (A28). Showing never changes what is sent. */
+export function PasswordField({ id, label, error, hint, ...input }: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> & {
+  id: string; label: string; error?: string; hint?: string;
+}) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <div className="pw">
+        <input id={id} name={id} type={shown ? 'text' : 'password'} spellCheck={false} autoCapitalize="off" autoCorrect="off"
+          aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} {...input} />
+        <button type="button" className="pw-toggle" aria-controls={id} aria-pressed={shown}
+          aria-label={shown ? 'Hide password' : 'Show password'} title={shown ? 'Hide password' : 'Show password'}
+          onClick={() => setShown(!shown)}>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4">
+            <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z" />
+            <circle cx="8" cy="8" r="2" />
+            {shown && <path d="M2.5 13.5 13.5 2.5" />}
+          </svg>
+        </button>
+      </div>
+      {hint && !error && <span className="hint">{hint}</span>}
+      {error && <span className="err" id={`${id}-err`} role="alert">{error}</span>}
+    </div>
+  );
+}
+
 /**
  * A text field with a dropdown list in the site's style (WAI-ARIA combobox). Clicking the field or the arrow opens
  * every option with the current one highlighted; typing narrows the list. With `free` the typed text is kept as is

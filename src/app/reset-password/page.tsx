@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { call } from '@/lib/client';
-import { Field, PASSWORD_HINT, checkPassword, tooMany, useCooldown } from '@/components/form';
+import { PasswordField, PASSWORD_HINT, checkPassword, tooMany, useCooldown } from '@/components/form';
 import { Logo } from '@/components/icons';
 import { useTokenFromUrl } from '../sign-in/sign-in';
 
@@ -44,7 +44,7 @@ export default function ResetPassword() {
           <form method="post" className="stack" onSubmit={submit}>
             <h1>Choose a new password</h1>
             {(msg || wait > 0) && <div className="notice warn" role="alert">{wait > 0 ? tooMany(wait) : msg}</div>}
-            <Field id="new_password" label="New password" type="password" autoComplete="new-password" hint={PASSWORD_HINT} error={fieldErr} value={pw} onChange={(e) => setPw(e.target.value)} />
+            <PasswordField id="new_password" label="New password" autoComplete="new-password" hint={PASSWORD_HINT} error={fieldErr} value={pw} onChange={(e) => setPw(e.target.value)} />
             <button className="btn pri" disabled={busy || wait > 0}>Change password</button>
           </form>
         )}
