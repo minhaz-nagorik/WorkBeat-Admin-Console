@@ -114,8 +114,8 @@ export function EmployeeActivity({ employeeId, tz }: TabProps) {
             <div className="grid g4">
               <div className="card stat"><span className="label">Tracked time</span><span className="v">{hm(a.tracked_seconds)}</span><span className="s">idle time included</span>{delta(a.tracked_seconds, pAct.data?.tracked_seconds)}</div>
               <div className="card stat"><span className="label">Activity</span><span className="v">{ap(a.activity_percent)}</span><span className="s">keyboard or mouse use by a person</span>{delta(a.activity_percent, pAct.data?.activity_percent)}</div>
-              <ShareCard title="Productive" s={prod.data.productive_seconds} t={prod.data.tracked_seconds} color="var(--prod)" d={delta(prod.data.productive_seconds, pProd.data?.productive_seconds)} />
-              <ShareCard title="Unproductive" s={prod.data.unproductive_seconds} t={prod.data.tracked_seconds} color="var(--unprod)" d={delta(prod.data.unproductive_seconds, pProd.data?.unproductive_seconds)} />
+              <ShareCard title="Productive" s={prod.data.productive_seconds} t={categorized(prod.data)} color="var(--prod)" d={delta(prod.data.productive_seconds, pProd.data?.productive_seconds)} />
+              <ShareCard title="Unproductive" s={prod.data.unproductive_seconds} t={categorized(prod.data)} color="var(--unprod)" d={delta(prod.data.unproductive_seconds, pProd.data?.unproductive_seconds)} />
             </div>
           )}
 
@@ -140,6 +140,10 @@ export function EmployeeActivity({ employeeId, tz }: TabProps) {
     </>
   );
 }
+
+// A31: shares of categorized time (productive + neutral + unproductive), as the overview donut. Tracked time is app
+// sessions only, while website time also counts in the split, so dividing by tracked time could pass 100%.
+const categorized = (p: Prod) => p.productive_seconds + p.neutral_seconds + p.unproductive_seconds;
 
 function ShareCard({ title, s, t, color, d }: { title: string; s: number; t: number; color: string; d: React.ReactNode }) {
   return <div className="card stat"><span className="label">{title}</span><span className="v" style={{ color }}>{t ? `${Math.round((s / t) * 100)}%` : '—'}</span><span className="s">{hm(s)}</span>{d}</div>;
