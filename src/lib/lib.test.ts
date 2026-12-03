@@ -1,7 +1,7 @@
 // Run: pnpm test (node --test, native TS type stripping).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { when, dayKey, startOfToday } from './time.ts';
+import { when, dayKey, startOfToday, hour12, wall12 } from './time.ts';
 import { alertLabel, label } from './labels.ts';
 import { allowed, can, landing } from './nav.ts';
 import type { Perm } from './types.ts';
@@ -10,9 +10,9 @@ import { clockGap } from './format.ts';
 const now = new Date('2026-11-16T05:00:00Z'); // 11:00 in Dhaka
 
 test('times are in the company zone, not the browser zone', () => {
-  assert.equal(when('2026-11-16T03:00:00Z', 'Asia/Dhaka', now), '09:00 today');
-  assert.equal(when('2026-11-15T10:03:00Z', 'Asia/Dhaka', now), 'Yesterday 16:03');
-  assert.equal(when('2026-11-03T04:15:00Z', 'Asia/Dhaka', now), '3 November 2026, 10:15');
+  assert.equal(when('2026-11-16T03:00:00Z', 'Asia/Dhaka', now), '9:00 AM today');
+  assert.equal(when('2026-11-15T10:03:00Z', 'Asia/Dhaka', now), 'Yesterday 4:03 PM');
+  assert.equal(when('2026-11-03T04:15:00Z', 'Asia/Dhaka', now), '3 November 2026, 10:15 AM');
   assert.equal(dayKey(new Date('2026-11-15T19:00:00Z'), 'Asia/Dhaka'), '2026-11-16');
   assert.equal(startOfToday('Asia/Dhaka', now), '2026-11-15T18:00:00.000Z');
 });
@@ -62,4 +62,10 @@ test('a clock alert reads the gap from offset_seconds', () => {
   assert.equal(clockGap(7200), 'PC clock 2 h ahead');
   assert.equal(clockGap(undefined), null); // Mac clock alerts carry step_seconds instead
   assert.equal(label('alert', 'clock_tampered'), 'Time changed');
+});
+
+test('hour12 and wall12 use a 12-hour clock', () => {
+  assert.deepEqual([0, 9, 12, 13, 24].map(hour12), ['12 AM', '9 AM', '12 PM', '1 PM', '12 AM']);
+  assert.equal(wall12('00:05'), '12:05 AM');
+  assert.equal(wall12('13:30'), '1:30 PM');
 });

@@ -16,7 +16,7 @@ type Note = { ok: boolean; text: string } | null;
 
 const BLOCKS = { domain: 'Whole site and its subdomains, in every browser and app', url: 'Only this part of the site, in most browsers' };
 const GAP = 'In Firefox on Mac and in Brave, Opera and Vivaldi on Windows only whole-website rules work.';
-const SYNC = 'Computers update within 30 minutes.';
+const SYNC = 'Online computers update within seconds.';
 
 export default function BlockList() {
   const me = useMe();
@@ -44,7 +44,7 @@ export default function BlockList() {
 
   return (
     <>
-      <PageHead title="Block list" sub="Websites employees can’t open on company computers. New rules reach every computer within 30 minutes."
+      <PageHead title="Block list" sub="Websites employees can't open on company computers. New rules reach every online computer within seconds."
         right={canEdit && <button className="btn pri" onClick={() => setEditing('new')}>Add rule</button>} />
       {note && <div className={`notice ${note.ok ? 'ok' : 'warn'}`} role="status">{note.text}</div>}
       <PendingList resource={['block_rule', 'sensitive_domain']} />

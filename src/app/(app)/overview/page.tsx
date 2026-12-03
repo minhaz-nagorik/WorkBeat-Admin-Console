@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react';
 import { useMe } from '@/lib/me';
 import { Loaded, PageHead, useData, useRefresh } from '@/lib/use-data';
 import { hm } from '@/lib/format';
-import { SetupChecklist, RolloutCard } from '@/components/deploy';
+import { RolloutCard } from '@/components/deploy';
+import { GuideVideo } from '@/components/guide-video';
 import { AlertTable, ap, clock, presetRange, RangePicker, rangeLabel, SplitDonut, type Alert, type Range } from '@/components/reports/kit';
 
 type Dash = {
@@ -38,7 +39,7 @@ export default function Overview() {
           <button className="btn sm" onClick={refresh} disabled={busy}>{busy ? 'Refreshing…' : 'Refresh'}</button>
         </div>
       } />
-      {it && <SetupChecklist refresh={tick} />}
+      <GuideVideo />
       <Loaded s={dash} rows={4}>{(d) => (
         <>
           <div className="grid gstats">
@@ -50,8 +51,8 @@ export default function Overview() {
               <div className="card stat"><span className="label">Tracked today</span><span className="v">{hm(d.today.tracked_seconds)}</span><span className="s">{ap(d.today.activity_percent)} activity</span></div>
             )}
           </div>
-          <div className="grid g-wide">
-            {d.alerts && (
+          <div className={`grid ${d.alerts?.length ? 'g-wide' : ''}`}>
+            {!!d.alerts?.length && (
               <div className="card">
                 <div className="cardhead"><h2>Recent alerts</h2><Link href="/alerts" className="small">View all</Link></div>
                 <AlertTable items={d.alerts.slice(0, 5)} tz={me.tz} empty="No alerts." linkPeople={reader} />

@@ -8,6 +8,7 @@ import { dateOnly } from '@/lib/time';
 import { useList } from '@/components/list';
 import { Modal } from '@/components/confirm';
 import { Field } from '@/components/form';
+import { GuideVideo } from '@/components/guide-video';
 import { PlanDialog, StatusDialog } from '@/components/staff/plan';
 import { AddCompanyDialog } from '@/components/staff/add-company';
 import { DetailsDialog } from '@/components/staff/details';
@@ -46,6 +47,7 @@ export default function StaffCompanies() {
   return (
     <>
       <PageHead title="Companies" sub="Every customer account." right={<button className="btn pri" onClick={() => setAdding(true)}>Add company</button>} />
+      <GuideVideo />
       {note && <div className={`notice ${note.ok ? 'ok' : 'warn'}`} role="status">{note.text}</div>}
       {s.data && (
         <div className="grid g4">

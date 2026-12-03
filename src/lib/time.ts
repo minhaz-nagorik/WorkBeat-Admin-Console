@@ -5,10 +5,20 @@ export function dayKey(d: Date, tz: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 }
 
-const hhmm = (d: Date, tz: string) =>
-  new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+/** "9:42 AM" in `tz` (12-hour clock). */
+export const hhmm = (d: Date, tz: string) =>
+  new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true }).format(d).replace(/\u202f/g, ' ');
 
-/** "09:42 today", "Yesterday 16:03", or "3 Nov 2026, 10:15". */
+/** Hour of day 0–24 as "9 AM"; 0 and 24 are "12 AM". */
+export const hour12 = (h: number) => `${h % 12 || 12} ${h % 24 < 12 ? 'AM' : 'PM'}`;
+
+/** "HH:MM" wall time (from a time input) as "1:30 PM". */
+export const wall12 = (s: string) => {
+  const [h, m] = s.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h % 24 < 12 ? 'AM' : 'PM'}`;
+};
+
+/** "9:42 AM today", "Yesterday 4:03 PM", or "3 November 2026, 10:15 AM". */
 export function when(iso: string, tz: string, now = new Date()): string {
   const d = new Date(iso);
   const k = dayKey(d, tz);
@@ -24,7 +34,7 @@ export function dateOnly(iso: string, tz: string): string {
 
 /** Full date, time and zone for a tooltip. */
 export function full(iso: string, tz: string): string {
-  return new Intl.DateTimeFormat('en-GB', { timeZone: tz, dateStyle: 'full', timeStyle: 'short' }).format(new Date(iso)) + ` (${tz})`;
+  return `${new Intl.DateTimeFormat('en-GB', { timeZone: tz, dateStyle: 'full' }).format(new Date(iso))}, ${hhmm(new Date(iso), tz)} (${tz})`;
 }
 
 /** Start of the company's current day as an ISO instant. */
