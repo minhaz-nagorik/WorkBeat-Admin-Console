@@ -1,4 +1,5 @@
 'use client';
+import { downloadTemplate } from '@/lib/employee-template';
 import Link from 'next/link';
 import { useState } from 'react';
 import { can } from '@/lib/nav';
@@ -12,7 +13,6 @@ import { useList } from '@/components/list';
 
 const MAX_BYTES = 2 * 1024 * 1024, MAX_ROWS = 500;
 const TOO_BIG = 'This file is too large. Import at most 500 people at a time.';
-const TEMPLATE = 'name,email,department,manager email\r\nSara Ali,sara@example.com,Sales,manager@example.com\r\n';
 const COLS = ['Name', 'Email', 'Department', 'Manager email'];
 type Check = { invalid: { line: number; reasons: string[] }[] };
 
@@ -68,12 +68,6 @@ export default function ImportEmployees() {
     setErr(r.status === 413 ? TOO_BIG : message(r.status, r.json?.code ?? ''));
   }
 
-  function template() {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([TEMPLATE], { type: 'text/csv' }));
-    a.download = 'employees-template.csv'; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href));
-  }
 
   const nBad = bad?.size ?? 0;
   return (
@@ -87,7 +81,7 @@ export default function ImportEmployees() {
       ) : (
         <div className="card stack">
           <div className="row">
-            <button type="button" className="btn sm" onClick={template}>Download template</button>
+            <button type="button" className="btn sm" onClick={downloadTemplate}>Download template</button>
             <label className="btn sm" htmlFor="imp-file">{rows ? 'Choose another file…' : 'Choose file…'}</label>
             <input type="file" id="imp-file" accept=".csv,text/csv" onChange={pick} style={{ position: 'absolute', opacity: 0, width: 1, height: 1 }} />
           </div>

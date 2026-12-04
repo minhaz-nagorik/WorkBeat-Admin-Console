@@ -42,5 +42,5 @@ export function useList<T>(rows: T[], text: (r: T) => string, sizes = SIZES) {
       </div>
     </div>
   );
-  return { rows: shown, total: hits.length, search, pager };
+  return { rows: shown, hits, total: hits.length, search, pager };
 }
