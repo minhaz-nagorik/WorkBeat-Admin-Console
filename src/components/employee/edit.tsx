@@ -1,11 +1,11 @@
 'use client';
 import { isPending } from '@/components/pending';
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { call, message } from '@/lib/client';
 import { downloadTemplate } from '@/lib/employee-template';
 import { Combo, Field } from '@/components/form';
 import { ConfirmButton, Modal } from '@/components/confirm';
+import { AddOrImport, ImportPane } from '@/components/import/csv-import';
 
 export type Presence = 'active' | 'idle' | 'offline' | 'paused' | 'no_device';
 export type Employee = {
@@ -52,21 +52,10 @@ export function EmployeeDialog({ open, emp, managers, departments, onClose, onSa
 
   return (
     <Modal title={emp ? `Edit ${emp.name}` : 'Add employees'} open={open} onClose={onClose}>
-      {!emp && (
-        <div className="seg" role="group" aria-label="How to add" style={{ marginBottom: 12 }}>
-          <button type="button" className={csv ? '' : 'on'} aria-pressed={!csv} onClick={() => setCsv(false)}>One employee</button>
-          <button type="button" className={csv ? 'on' : ''} aria-pressed={csv} onClick={() => setCsv(true)}>Import a CSV file</button>
-        </div>
-      )}
+      {!emp && <AddOrImport csv={csv} onPick={setCsv} one="One employee" />}
       {csv ? (
-        <div className="stack">
-          <p className="small">Add many employees at once from a CSV file with the columns name, email, department and manager email. Every line is checked before anything is added.</p>
-          <div><button type="button" className="btn sm" onClick={downloadTemplate}>Download template</button></div>
-          <div className="mf">
-            <button type="button" className="btn" onClick={onClose}>Cancel</button>
-            <Link className="btn pri" href="/employees/import">Choose a CSV file</Link>
-          </div>
-        </div>
+        <ImportPane text="Add many employees at once from a CSV file with the columns name, email, department and manager email."
+          template={downloadTemplate} href="/employees/import" onClose={onClose} />
       ) : (
       <form method="post" className="stack" onSubmit={submit} noValidate>
         <Field id="emp-name" label="Full name" required maxLength={200} autoFocus value={f.name} error={err.name} onChange={(e) => setF({ ...f, name: e.target.value })} />

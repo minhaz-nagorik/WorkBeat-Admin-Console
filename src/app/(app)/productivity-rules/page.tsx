@@ -9,6 +9,8 @@ import { isPending, PendingList, SENT } from '@/components/pending';
 import { useList } from '@/components/list';
 import { ConfirmButton, Modal } from '@/components/confirm';
 import { Field } from '@/components/form';
+import { AddOrImport, ImportPane } from '@/components/import/csv-import';
+import { productivityTemplate } from '@/lib/policy-templates';
 
 type Cat = 'productive' | 'neutral' | 'unproductive';
 // department null = the whole company; a department rule wins for that department's employees.
@@ -133,8 +135,9 @@ function RuleDialog({ open, rule, depts, onClose, onSaved, onSent, onGone }: {
   const [department, setDepartment] = useState(''); // '' = whole company
   const [err, setErr] = useState<{ pattern?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
+  const [csv, setCsv] = useState(false);
   useEffect(() => {
-    if (open) { setMatch(rule?.match_type ?? 'app'); setCategory(rule?.category ?? 'productive'); setPattern(rule?.pattern ?? ''); setDepartment(rule?.department ?? ''); setErr({}); }
+    if (open) { setCsv(false); setMatch(rule?.match_type ?? 'app'); setCategory(rule?.category ?? 'productive'); setPattern(rule?.pattern ?? ''); setDepartment(rule?.department ?? ''); setErr({}); }
   }, [open, rule]);
   // The rule's own department stays selectable even when no employee has it now.
   const deptChoices = rule?.department && !depts.some((d) => deptKey(d) === deptKey(rule.department)) ? [rule.department, ...depts] : depts;
@@ -155,7 +158,12 @@ function RuleDialog({ open, rule, depts, onClose, onSaved, onSent, onGone }: {
   }
 
   return (
-    <Modal title={rule ? 'Edit productivity rule' : 'Add productivity rule'} open={open} onClose={onClose}>
+    <Modal title={rule ? 'Edit productivity rule' : 'Add productivity rules'} open={open} onClose={onClose}>
+      {!rule && <AddOrImport csv={csv} onPick={setCsv} one="One rule" />}
+      {csv ? (
+        <ImportPane text="Add many rules at once from a CSV file with the columns type (app or website), app or website, count as, and department."
+          template={productivityTemplate} href="/productivity-rules/import" onClose={onClose} />
+      ) : (
       <form method="post" className="stack" onSubmit={submit}>
         <p className="small">Reports count time in this app or site as productive, neutral or unproductive. The change applies to every report, past ones included.</p>
         <div className="grid g2">
@@ -188,6 +196,7 @@ function RuleDialog({ open, rule, depts, onClose, onSaved, onSent, onGone }: {
           <button className="btn pri" disabled={busy}>{busy ? 'Saving…' : rule ? 'Save' : 'Add rule'}</button>
         </div>
       </form>
+      )}
     </Modal>
   );
 }

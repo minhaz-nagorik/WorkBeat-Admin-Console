@@ -55,7 +55,7 @@ export default function StaffPrivateSites() {
           </>
         )}</Loaded>
       </div>
-      <SiteDialog open={adding} path={PATH} onClose={() => setAdding(false)} onSent={() => setAdding(false)}
+      <SiteDialog open={adding} path={PATH} importHref="/staff/private-sites/import" onClose={() => setAdding(false)} onSent={() => setAdding(false)}
         intro="WorkBeat will never record visits to this site at any company, and screenshots pause while it is open. Companies can't remove it."
         onSaved={(s) => { setAdding(false); sites.set((d) => d && [s, ...d]); setNote({ ok: true, text: `${s.pattern} added. ${SYNC}` }); }} />
     </>

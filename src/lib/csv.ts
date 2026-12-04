@@ -20,8 +20,8 @@ function separator(text: string): string {
   return n[';'] > n[','] && n[';'] >= n['\t'] ? ';' : n['\t'] > n[','] ? '\t' : ',';
 }
 
-/** Reads an import CSV: BOM, quotes, "" escapes, CRLF or LF, and a comma, semicolon or tab separator; drops a header row starting with "name". */
-export function readCsv(text: string): string[][] {
+/** Reads an import CSV: BOM, quotes, "" escapes, CRLF or LF, and a comma, semicolon or tab separator; drops a header row starting with `header`. */
+export function readCsv(text: string, header = 'name'): string[][] {
   text = text.replace(/^﻿/, '');
   const sep = separator(text);
   const rows: string[][] = [];
@@ -36,9 +36,17 @@ export function readCsv(text: string): string[][] {
   }
   if (cell || row.length) { row.push(cell); rows.push(row); }
   const out = rows.filter((r) => r.some((v) => v.trim())).map((r) => r.map((v) => v.trim()));
-  return out[0]?.[0]?.toLowerCase() === 'name' ? out.slice(1) : out;
+  return out[0]?.[0]?.toLowerCase() === header ? out.slice(1) : out;
 }
 
 /** Plain CSV for sending back to the API: quotes only, no formula guard, so values arrive unchanged. */
 export const writeCsv = (rows: string[][]) =>
   rows.map((r) => r.map((s) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s)).join(',')).join('\r\n') + '\r\n';
+
+/** Saves `text` as a CSV file the browser downloads (import templates). */
+export function downloadCsv(file: string, text: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+  a.download = file; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href));
+}

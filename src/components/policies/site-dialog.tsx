@@ -5,16 +5,20 @@ import { call, message } from '@/lib/client';
 import { isPending } from '@/components/pending';
 import { Modal } from '@/components/confirm';
 import { Field } from '@/components/form';
+import { AddOrImport, ImportPane } from '@/components/import/csv-import';
+import { privateTemplate } from '@/lib/policy-templates';
 
 export type Site = { id: string; pattern: string; is_default?: boolean; source?: 'company' | 'workbeat'; created_at: string; created_by_name?: string | null };
 
-export function SiteDialog({ open, path = '/v1/sensitive-domains', intro, onClose, onSaved, onSent }: {
-  open: boolean; path?: string; intro?: string; onClose: () => void; onSaved: (s: Site) => void; onSent?: () => void;
+// importHref: also offer a CSV import.
+export function SiteDialog({ open, path = '/v1/sensitive-domains', intro, importHref, onClose, onSaved, onSent }: {
+  open: boolean; path?: string; intro?: string; importHref?: string; onClose: () => void; onSaved: (s: Site) => void; onSent?: () => void;
 }) {
   const [pattern, setPattern] = useState('');
   const [err, setErr] = useState<{ pattern?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (open) { setPattern(''); setErr({}); } }, [open]);
+  const [csv, setCsv] = useState(false);
+  useEffect(() => { if (open) { setPattern(''); setErr({}); setCsv(false); } }, [open]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr({});
@@ -28,7 +32,12 @@ export function SiteDialog({ open, path = '/v1/sensitive-domains', intro, onClos
   }
 
   return (
-    <Modal title="Add a private site" open={open} onClose={onClose}>
+    <Modal title={importHref ? 'Add private sites' : 'Add a private site'} open={open} onClose={onClose}>
+      {importHref && <AddOrImport csv={csv} onPick={setCsv} one="One site" />}
+      {csv && importHref ? (
+        <ImportPane text="Add many private sites at once from a CSV file with one website per line."
+          template={privateTemplate} href={importHref} onClose={onClose} />
+      ) : (
       <form method="post" className="stack" onSubmit={submit}>
         <p className="small">{intro ?? 'WorkBeat will never record visits to this site, and screenshots pause while it is open. Use it for banking, health or personal sites.'}</p>
         <Field id="sens-new" type="text" label="Website address" required maxLength={253} autoFocus spellCheck={false} placeholder="citybank.com"
@@ -40,6 +49,7 @@ export function SiteDialog({ open, path = '/v1/sensitive-domains', intro, onClos
           <button className="btn pri" disabled={busy}>{busy ? 'Adding…' : 'Add site'}</button>
         </div>
       </form>
+      )}
     </Modal>
   );
 }

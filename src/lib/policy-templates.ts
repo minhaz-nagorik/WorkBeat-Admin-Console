@@ -1,0 +1,7 @@
+import { downloadCsv } from './csv';
+
+// Import templates (import-policy-lists). The first column's header is how the API spots the header row.
+export const productivityTemplate = () => downloadCsv('productivity-rules-template.csv',
+  'type,app or website,count as,department\r\napp,Microsoft Word,productive,\r\nwebsite,notion.so,productive,\r\nwebsite,youtube.com,unproductive,Sales\r\n');
+export const blockTemplate = () => downloadCsv('blocked-websites-template.csv', 'website,reason\r\nfacebook.com,Not allowed on company computers\r\n');
+export const privateTemplate = () => downloadCsv('private-sites-template.csv', 'website\r\ncitybank.com\r\n');

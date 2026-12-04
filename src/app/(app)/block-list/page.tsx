@@ -10,6 +10,8 @@ import { useList } from '@/components/list';
 import { Confirm, ConfirmButton, Modal } from '@/components/confirm';
 import { Field } from '@/components/form';
 import { SiteDialog, type Site } from '@/components/policies/site-dialog';
+import { AddOrImport, ImportPane } from '@/components/import/csv-import';
+import { blockTemplate } from '@/lib/policy-templates';
 
 type Rule = { id: string; type: 'domain' | 'url'; pattern: string; reason: string | null; created_at: string; created_by_name?: string | null };
 type Note = { ok: boolean; text: string } | null;
@@ -91,9 +93,10 @@ function RuleDialog({ rule, onClose, onSaved, onSent }: { rule: Rule | 'new' | n
   const [reason, setReason] = useState('');
   const [err, setErr] = useState<{ pattern?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
+  const [csv, setCsv] = useState(false);
   useEffect(() => {
     if (!rule) return;
-    setErr({});
+    setErr({}); setCsv(false);
     if (rule === 'new') { setType('domain'); setPattern(''); setReason(''); }
     else { setType(rule.type); setPattern(rule.pattern); setReason(rule.reason ?? ''); }
   }, [rule]);
@@ -115,7 +118,12 @@ function RuleDialog({ rule, onClose, onSaved, onSent }: { rule: Rule | 'new' | n
   }
 
   return (
-    <Modal title={isNew ? 'Block a website' : 'Edit rule'} open={!!rule} onClose={onClose}>
+    <Modal title={isNew ? 'Block websites' : 'Edit rule'} open={!!rule} onClose={onClose}>
+      {isNew && <AddOrImport csv={csv} onPick={setCsv} one="One website" />}
+      {csv ? (
+        <ImportPane text="Block many websites at once from a CSV file with the columns website and reason."
+          template={blockTemplate} href="/block-list/import" onClose={onClose} />
+      ) : (
       <form method="post" className="stack" onSubmit={submit}>
         <Field id="bl-pat" type="text" label="Website address" required maxLength={2048} autoFocus spellCheck={false} placeholder={type === 'url' ? 'youtube.com/shorts' : 'facebook.com'}
           hint={type === 'domain' ? 'Blocks the whole website and its subdomains, like m.facebook.com, in every browser and app.' : undefined}
@@ -129,6 +137,7 @@ function RuleDialog({ rule, onClose, onSaved, onSent }: { rule: Rule | 'new' | n
           <button className="btn pri" disabled={busy}>{busy ? 'Saving…' : isNew ? 'Block it' : 'Save'}</button>
         </div>
       </form>
+      )}
     </Modal>
   );
 }
@@ -181,7 +190,7 @@ function PrivateSites({ canEdit }: { canEdit: boolean }) {
           {L.pager}
         </>
       )}</Loaded>
-      <SiteDialog open={adding} onClose={() => setAdding(false)}
+      <SiteDialog open={adding} importHref="/block-list/private-sites/import" onClose={() => setAdding(false)}
         onSaved={(s) => { setAdding(false); sites.set((d) => d && [s, ...d]); setNote({ ok: true, text: `${s.pattern} added. ${SYNC}` }); }}
         onSent={() => { setAdding(false); setNote({ ok: true, text: SENT }); }} />
     </div>
