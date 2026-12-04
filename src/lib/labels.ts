@@ -38,7 +38,6 @@ const MAPS = {
   importReason: {
     name_required: 'Name is missing', email_invalid: 'Email is missing or not valid', email_repeated: 'Email is used on more than one line',
     email_exists: 'An employee with this email already exists', manager_unknown: 'Manager email is not a manager in your company',
-    email_archived: 'This person was removed earlier: restore them from Show removed employees',
   },
   companyPauseReason: { public_holiday: 'Public holiday', company_event: 'Company event', office_closure: 'Office closure', other: 'Other' },
   pauseState: { scheduled: 'Scheduled', active: 'Active now', ended: 'Ended', cancelled: 'Cancelled' },

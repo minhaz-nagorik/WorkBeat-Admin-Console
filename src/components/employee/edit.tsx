@@ -1,26 +1,23 @@
 'use client';
-import { isPending, SENT } from '@/components/pending';
+import { isPending } from '@/components/pending';
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { call, message } from '@/lib/client';
 import { Combo, Field } from '@/components/form';
 import { ConfirmButton, Modal } from '@/components/confirm';
 
 export type Presence = 'active' | 'idle' | 'offline' | 'paused' | 'no_device';
 export type Employee = {
-  id: string; name: string; email: string | null; department: string | null; manager_user_id: string | null;
-  archived_at: string | null; presence: Presence;
+  id: string; name: string; email: string; department: string | null; manager_user_id: string | null;
+  presence: Presence;
   /** Unreleased devices only. */
   devices: { id: string; hostname: string; status: string }[];
 };
 export type Manager = { id: string; name: string };
 
 /** Add (no `emp`) or edit an employee (D47, A12). Company admin only; the API refuses anyone else. */
-export function EmployeeDialog({ open, emp, managers, departments, removed = [], onClose, onSaved, onSent, onRestoreInstead }: {
+export function EmployeeDialog({ open, emp, managers, departments, onClose, onSaved, onSent }: {
   open: boolean; emp?: Employee | null; managers: Manager[]; departments: string[];
-  /** Archived employees, so Add can offer Restore for a returning person (D46). */ removed?: Employee[];
   onClose: () => void; onSaved: (e: Employee, added: boolean) => void; onSent: () => void;
-  onRestoreInstead?: (e: Employee) => void;
 }) {
   const [f, setF] = useState({ name: '', email: '', department: '', manager_user_id: '' });
   const [err, setErr] = useState<{ name?: string; email?: string; manager?: string; form?: string }>({});
@@ -41,8 +38,6 @@ export function EmployeeDialog({ open, emp, managers, departments, removed = [],
     setBusy(false);
     if (isPending(r)) return onSent();
     if (r.ok) return onSaved(r.data, !emp);
-    // PATCH 409 is a taken email or an archived employee; an unchanged email means the latter.
-    if (r.status === 409 && emp && (emp.email ?? null) === body.email) return setErr({ form: 'This employee was removed and can’t be edited.' });
     if (r.status === 409) return setErr({ email: 'Another employee already uses this email' });
     const fields = r.err.fields ?? [];
     if (fields.includes('manager_user_id')) return setErr({ manager: 'Pick a manager from the list.' });
@@ -50,8 +45,6 @@ export function EmployeeDialog({ open, emp, managers, departments, removed = [],
     if (fields.includes('name')) return setErr({ name: 'Enter a name of up to 200 characters.' });
     setErr({ form: message(r.status, r.err.code) });
   }
-  const typed = f.email.trim().toLowerCase();
-  const returning = !emp && typed && onRestoreInstead ? removed.find((r) => r.archived_at && r.email?.toLowerCase() === typed) : undefined;
 
   return (
     <Modal title={emp ? `Edit ${emp.name}` : 'Add employee'} open={open} onClose={onClose}>
@@ -59,12 +52,6 @@ export function EmployeeDialog({ open, emp, managers, departments, removed = [],
         <Field id="emp-name" label="Full name" required maxLength={200} autoFocus value={f.name} error={err.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
         <Field id="emp-email" label="Work email" type="email" required maxLength={254} value={f.email} error={err.email}
           hint="IT picks this person in WorkBeat Setup, or passes this email to a scripted install." onChange={(e) => setF({ ...f, email: e.target.value })} />
-        {returning && (
-          <div className="notice info" role="status" style={{ flexDirection: 'column', gap: 6 }}>
-            <span><b>{returning.name}</b> used this email and was removed. Restore them to keep their history in one place instead of adding them again.</span>
-            <button type="button" className="btn sm pri" onClick={() => onRestoreInstead!(returning)}>Restore {returning.name} instead</button>
-          </div>
-        )}
         <div className="grid g2">
           <Combo id="emp-dept" label="Department (optional)" maxLength={200} free options={departments} value={f.department} onChange={(v) => setF({ ...f, department: v })} />
           <div className="field">
@@ -87,84 +74,27 @@ export function EmployeeDialog({ open, emp, managers, departments, removed = [],
   );
 }
 
-/** Restore an archived employee (D46): same record and history. Company admin only; the API refuses anyone else. */
-export function RestoreDialog({ emp, onClose, onRestored }: {
-  emp: Pick<Employee, 'id' | 'name' | 'email'> | null; onClose: () => void; onRestored: (e: Employee) => void;
-}) {
-  const [email, setEmail] = useState('');
-  const [ask, setAsk] = useState<string | null>(null); // why a new email is needed; null = not asked
+/** Delete (delete-employees): their computers are released first, then everything recorded about them goes. */
+export function DeleteEmployee({ emp, onDeleted, onSent }: { emp: Employee; onDeleted: () => void; onSent: () => void }) {
   const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (!emp) return;
-    setEmail(''); setErr(null);
-    setAsk(emp.email ? null : `${emp.name} has no work email on record. Enter one to restore them.`);
-  }, [emp]);
-
-  async function restore(e: React.FormEvent) {
-    e.preventDefault();
-    if (!emp) return;
-    if (ask !== null && !email.trim()) return setErr('Enter their work email.');
-    setBusy(true); setErr(null);
-    const r = await call<Employee>('POST', `/v1/employees/${emp.id}/restore`, ask !== null ? { email: email.trim() } : undefined);
-    setBusy(false);
-    if (isPending(r)) { setAsk(null); return setErr(SENT); }
-    if (r.ok) return onRestored(r.data);
-    if (r.status === 409) {
-      if (ask === null) return setAsk(`Another employee now uses ${emp.email}. Enter a new work email for ${emp.name}.`);
-      return setErr('Another employee already uses this email.');
-    }
-    if (r.status === 422 && (r.err.fields ?? []).includes('email')) {
-      if (ask === null) return setAsk(`${emp.name} has no work email on record. Enter one to restore them.`);
-      return setErr('Enter a valid work email.');
-    }
-    setErr(message(r.status, r.err.code));
-  }
-
-  return (
-    <Modal title={emp ? `Restore ${emp.name}` : 'Restore'} open={!!emp} onClose={onClose}>
-      {emp && (
-        <form method="post" className="stack" onSubmit={restore} noValidate>
-          <p className="small">{emp.name} goes back on the employee list with the same record. Their history, settings and manager are kept, and their past hours count in reports again.</p>
-          <p className="small muted">Their computer has to be set up again with WorkBeat Setup, which uses a seat.</p>
-          {ask !== null && (
-            <>
-              <div className="notice warn" role="status">{ask}</div>
-              <Field id="restore-email" label="Work email" type="email" required maxLength={254} autoFocus value={email}
-                error={err ?? undefined} onChange={(e) => setEmail(e.target.value)} />
-            </>
-          )}
-          {err && ask === null && <div className="err" role="alert">{err}</div>}
-          <div className="mf">
-            <button type="button" className="btn" onClick={onClose}>Cancel</button>
-            <button className="btn pri" disabled={busy}>{busy ? 'Restoring…' : `Restore ${emp.name}`}</button>
-          </div>
-        </form>
-      )}
-    </Modal>
-  );
-}
-
-/** Remove = archive (D46). Devices must be released first; no reassign (D48). */
-export function RemoveEmployee({ emp, onRemoved, onSent }: { emp: Employee; onRemoved: () => void; onSent: () => void }) {
-  const [blocked, setBlocked] = useState<string | null>(null);
   const hosts = emp.devices.map((d) => d.hostname).join(', ');
   async function remove() {
     const r = await call('DELETE', `/v1/employees/${emp.id}`);
     if (isPending(r)) return onSent();
-    if (r.ok) return onRemoved();
-    setBlocked(r.status === 409 && r.err.code === 'EMPLOYEE_HAS_DEVICES' ? 'devices' : message(r.status, r.err.code));
+    if (r.ok || r.status === 404) return onDeleted();
+    setErr(message(r.status, r.err.code));
   }
-  if (blocked) return (
+  if (err) return (
     <div className="notice warn" role="alert" style={{ flexDirection: 'column', gap: 6 }}>
-      {blocked === 'devices'
-        ? <span>{emp.name} still has {hosts ? <b>{hosts}</b> : 'a device'}. Release {emp.devices.length === 1 ? 'it' : 'them'} on the <Link href="/devices">Devices</Link> page first, then remove {emp.name}.</span>
-        : <span>{blocked}</span>}
-      <button className="btn sm" onClick={() => setBlocked(null)}>OK</button>
+      <span>{err}</span>
+      <button className="btn sm" onClick={() => setErr(null)}>OK</button>
     </div>
   );
+  const devices = emp.devices.length
+    ? `This also releases ${emp.devices.length === 1 ? 'their computer' : `their ${emp.devices.length} computers`} (${hosts}): monitoring stops and WorkBeat clears its data from ${emp.devices.length === 1 ? 'it' : 'them'}, as a normal release does. `
+    : '';
   return (
-    <ConfirmButton label="Remove" action="Remove employee" onConfirm={remove}
-      question={`Remove ${emp.name}? They leave the employee list and reports. Their history is kept and deleted on the normal retention schedule.`} />
+    <ConfirmButton label="Delete" action="Delete employee" onConfirm={remove}
+      question={`Delete ${emp.name}? ${devices}Everything recorded about ${emp.name} is deleted: activity, screenshots, alerts and their hours in every report, past ones included. This can't be undone.`} />
   );
 }

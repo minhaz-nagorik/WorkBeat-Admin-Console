@@ -20,8 +20,8 @@ const SWITCHES: [Switch, string, string][] = [
 // Choices no faster than the company's screenshot tier (B11).
 const BY_TIER: Record<string, number[]> = { off: [0], light: [0, 3600], standard: [0, 1800, 3600], intensive: [0, 600, 1800, 3600] };
 
-export function MonitoringSettingsTab({ employeeId, archived }: TabProps) {
-  const edit = can(useMe(), 'employees.edit') && !archived; // a member's changes wait for approval
+export function MonitoringSettingsTab({ employeeId }: TabProps) {
+  const edit = can(useMe(), 'employees.edit'); // a member's changes wait for approval
   const s = useData<Settings>(`/v1/employees/${employeeId}/monitoring-settings`);
   const [f, setF] = useState<Settings | null>(null);
   const [busy, setBusy] = useState(false);

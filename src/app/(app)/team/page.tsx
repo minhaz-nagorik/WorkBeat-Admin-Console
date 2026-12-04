@@ -241,7 +241,7 @@ function ManagerTeams({ managers, emps, onChange, say }: {
     setBusy(e.id);
     const r = await call('PATCH', `/v1/employees/${e.id}`, { manager_user_id: on ? current : null });
     setBusy(null);
-    if (!r.ok) say(false, r.status === 409 ? `${e.name} is archived and can't be moved.` : message(r.status, r.err.code));
+    if (!r.ok) say(false, message(r.status, r.err.code));
     onChange();
   }
 

@@ -5,11 +5,9 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useMe } from '@/lib/me';
 import { useData, Skeleton } from '@/lib/use-data';
 import { message } from '@/lib/client';
-import { useState } from 'react';
-import { RestoreDialog } from '@/components/employee/edit';
 import { label } from '@/lib/labels';
 import { initials } from '@/lib/format';
-import { when, full, dateOnly } from '@/lib/time';
+import { when, full } from '@/lib/time';
 import type { Need } from '@/lib/nav';
 import type { TabProps } from '@/components/employee/tabs';
 import { EmployeeActivity } from '@/components/employee/activity';
@@ -21,7 +19,7 @@ import { AlertTable, type Alert } from '@/components/reports/kit';
 
 type Device = { id: string; hostname: string; os: string; status: string; last_heartbeat_at: string | null };
 type Employee = {
-  id: string; name: string; email: string | null; department: string | null; archived_at: string | null;
+  id: string; name: string; email: string; department: string | null;
   presence?: string; devices?: Device[];
 };
 
@@ -43,7 +41,6 @@ export default function EmployeePage() {
   const sp = useSearchParams();
   const router = useRouter();
   const emp = useData<Employee>(`/v1/employees/${id}`);
-  const [restoring, setRestoring] = useState(false);
   const tabs = TABS.filter((t) => can(me, t.need));
   const tab = tabs.find((t) => t.k === sp.get('tab')) ?? tabs[0];
 
@@ -52,7 +49,7 @@ export default function EmployeePage() {
   if (emp.status === 404) return <>{back}<div className="card"><p>This employee isn&apos;t on your team or no longer exists.</p></div></>;
   if (emp.status) return <>{back}<div className="card row between"><span>{message(emp.status, '')}</span><button className="btn" onClick={() => emp.reload()}>Try again</button></div></>;
   if (!emp.data) return <>{back}<Skeleton rows={4} /></>;
-  const e = emp.data, archived = !!e.archived_at;
+  const e = emp.data;
   const go = (k: string) => router.replace(`?tab=${k}`, { scroll: false });
 
   return (
@@ -67,13 +64,6 @@ export default function EmployeePage() {
           <p>{[e.department, e.email].filter(Boolean).join(' · ') || 'No department or email'}</p>
         </div>
       </div>
-      {archived && (
-        <div className="notice warn row between" role="status">
-          <span>{e.name} was removed on {dateOnly(e.archived_at!, me.tz)}. Their reports and history stay viewable; nothing can be changed{me.role === 'company_admin' ? ' unless you restore them' : ''}.</span>
-          {me.role === 'company_admin' && <button className="btn sm pri" onClick={() => setRestoring(true)}>Restore {e.name}</button>}
-        </div>
-      )}
-      <RestoreDialog emp={restoring ? e : null} onClose={() => setRestoring(false)} onRestored={() => { setRestoring(false); emp.reload(); }} />
 
       <div className="grid g-side">
         <EmployeeAlerts id={e.id} tz={me.tz} />
@@ -97,7 +87,7 @@ export default function EmployeePage() {
       </div>
       <div role="tabpanel" id="emp-panel" aria-labelledby={`tab-${tab.k}`} className="stack">
         {/* keyed on the address so a link from another tab (day, date) starts the tab there */}
-        <tab.C key={sp.toString()} employeeId={e.id} tz={me.tz} role={me.role} archived={archived} />
+        <tab.C key={sp.toString()} employeeId={e.id} tz={me.tz} role={me.role} />
       </div>
     </>
   );
