@@ -29,3 +29,29 @@ A user with `employees.edit` SHALL see Delete on each employee row. Delete MUST 
 ### Requirement: A removed employee is restored, not added again
 **Reason**: Nothing is kept to restore; a returning employee is added again.
 **Migration**: None.
+
+## MODIFIED Requirements
+
+### Requirement: The Employees page lists the role's employees
+<!-- source: Plan-v3.5 §4.5 · B12 · A14 · backend `employee-directory` · backend `manager-teams` · Prototype "Employees" -->
+The Employees page SHALL be open to `company_admin` and `it_admin` (every employee) and `manager` (own team only), from `GET /v1/employees`, showing name, email, department, manager name (from `GET /v1/team`, `company_admin` only) and the hostnames in each employee's `devices`. Search MUST match name, email, department and hostname; a department dropdown MUST filter.
+
+#### Scenario: A manager opens Employees
+- **WHEN** a `manager` opens the Employees page
+- **THEN** only employees whose manager is the caller are listed and the page says the list is read only
+
+#### Scenario: An IT admin
+- **WHEN** an `it_admin` opens `/employees`
+- **THEN** every employee is listed with Add, Import, Edit and Delete, and no manager column
+
+### Requirement: Employees are imported from CSV after a check
+<!-- source: backend `employee-directory` · A12 · product owner 23 Nov 2026 -->
+A user with `employees.edit` SHALL import on the Import employees page: download the template (`name, email, department, manager email`), choose a CSV of up to 2 MiB and 500 rows, and see every row after `POST /v1/employees/import/check`, green when valid and red with its reasons in words. `413 PAYLOAD_TOO_LARGE` MUST say the file is too large.
+
+#### Scenario: One bad line
+- **WHEN** line 7 has no name
+- **THEN** line 7 is red and says the name is missing, and the other lines are green
+
+#### Scenario: An existing employee
+- **WHEN** line 2 holds the email of a current employee
+- **THEN** line 2 is red and says an employee with this email already exists

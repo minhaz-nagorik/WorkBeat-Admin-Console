@@ -15,4 +15,5 @@ must offer Delete, warn about the computers it releases, and drop everything abo
 
 ### Modified Capabilities
 
-- `employee-directory`: Delete replaces Remove and Restore.
+- `employee-directory`: Delete replaces Remove and Restore; the list and import lose archived wording.
+- `monitoring-settings`: no archived-employee message; a deleted employee is not found.

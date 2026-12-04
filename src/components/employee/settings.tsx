@@ -57,7 +57,6 @@ export function MonitoringSettingsTab({ employeeId }: TabProps) {
       ].filter(Boolean).join(' ') });
     }
     if (r.status === 422) { setF(old); setIvErr("That interval isn't allowed on your plan"); return s.reload(); }
-    if (r.status === 409) return setNote({ ok: false, text: 'This employee was removed, so their settings can’t be changed.' });
     setNote({ ok: false, text: message(r.status, r.err.code) });
   }
 
