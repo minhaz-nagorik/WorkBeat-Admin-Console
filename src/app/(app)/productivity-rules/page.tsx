@@ -33,6 +33,7 @@ export default function ProductivityRules() {
   const depts = [...new Map((emps.data ?? []).filter((e) => e.department?.trim()).map((e) => [deptKey(e.department), e.department!.trim()] as const)).values()]
     .sort((a, b) => a.localeCompare(b));
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Rule | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const all = rules.data ?? [];
   const inDept = all.filter((r) => dept === 'all' || deptKey(r.department) === dept);
@@ -99,9 +100,9 @@ export default function ProductivityRules() {
                           {CATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                         </select>
                       ) : <span className="row" style={{ gap: 6 }}><span className="dot" style={{ background: COLOR[r.category] }} aria-hidden="true" />{label('category', r.category)}</span>}</td>
-                      {canEdit && <td><ConfirmButton label="Delete" question={r.department
+                      {canEdit && <td><div className="row" style={{ gap: 6 }}><button className="btn" aria-label={`Edit rule for ${r.pattern}, ${scope(r)}`} onClick={() => setEditing(r)}>Edit</button><ConfirmButton label="Delete" question={r.department
                         ? `Delete the ${r.department} rule for ${r.pattern}? ${r.department} will follow the company rule, or neutral if there is none, in every report, past ones included.`
-                        : `Delete the company rule for ${r.pattern}? It will count as neutral in every report, past ones included, except where a department has its own rule.`} onConfirm={() => remove(r)} /></td>}
+                        : `Delete the company rule for ${r.pattern}? It will count as neutral in every report, past ones included, except where a department has its own rule.`} onConfirm={() => remove(r)} /></div></td>}
                     </tr>
                   ))}
               </tbody>
@@ -111,35 +112,50 @@ export default function ProductivityRules() {
         </div>
       )}</Loaded>
 
-      <AddDialog open={adding} depts={depts} onClose={() => setAdding(false)}
+      <RuleDialog open={adding} depts={depts} onClose={() => setAdding(false)}
         onSaved={(r) => { setAdding(false); rules.set((d) => d && [r, ...d]); setNote({ ok: true, text: `Rule added for ${r.pattern}${r.department ? ` in ${r.department}` : ''}. ${RECALC}` }); }}
         onSent={() => { setAdding(false); setNote({ ok: true, text: SENT }); }} />
+      <RuleDialog open={!!editing} rule={editing} depts={depts} onClose={() => setEditing(null)}
+        onSaved={(r) => { setEditing(null); rules.set((d) => d && d.map((x) => (x.id === r.id ? r : x))); setNote({ ok: true, text: `Rule for ${r.pattern}${r.department ? ` in ${r.department}` : ''} saved. ${RECALC}` }); }}
+        onSent={() => { setEditing(null); setNote({ ok: true, text: SENT }); }}
+        onGone={() => { if (editing) rules.set((d) => d && d.filter((x) => x.id !== editing.id)); setEditing(null); setNote({ ok: false, text: 'This rule was already deleted.' }); }} />
     </>
   );
 }
 
-function AddDialog({ open, depts, onClose, onSaved, onSent }: { open: boolean; depts: string[]; onClose: () => void; onSaved: (r: Rule) => void; onSent: () => void }) {
+// Adds a rule, or edits `rule` (edit-productivity-rules): an edit sends only the changed fields.
+function RuleDialog({ open, rule, depts, onClose, onSaved, onSent, onGone }: {
+  open: boolean; rule?: Rule | null; depts: string[]; onClose: () => void; onSaved: (r: Rule) => void; onSent: () => void; onGone?: () => void;
+}) {
   const [match, setMatch] = useState<Rule['match_type']>('app');
   const [category, setCategory] = useState<Cat>('productive');
   const [pattern, setPattern] = useState('');
   const [department, setDepartment] = useState(''); // '' = whole company
   const [err, setErr] = useState<{ pattern?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (open) { setMatch('app'); setCategory('productive'); setPattern(''); setDepartment(''); setErr({}); } }, [open]);
+  useEffect(() => {
+    if (open) { setMatch(rule?.match_type ?? 'app'); setCategory(rule?.category ?? 'productive'); setPattern(rule?.pattern ?? ''); setDepartment(rule?.department ?? ''); setErr({}); }
+  }, [open, rule]);
+  // The rule's own department stays selectable even when no employee has it now.
+  const deptChoices = rule?.department && !depts.some((d) => deptKey(d) === deptKey(rule.department)) ? [rule.department, ...depts] : depts;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr({});
-    const r = await call<Rule>('POST', '/v1/productivity-rules', { match_type: match, pattern: pattern.trim(), category, department: department || null });
+    const body = { match_type: match, pattern: pattern.trim(), category, department: department || null };
+    const changed = rule ? Object.fromEntries(Object.entries(body).filter(([k, v]) => v !== rule[k as keyof typeof body])) : body;
+    if (rule && !Object.keys(changed).length) { setBusy(false); return onClose(); }
+    const r = rule ? await call<Rule>('PATCH', `/v1/productivity-rules/${rule.id}`, changed) : await call<Rule>('POST', '/v1/productivity-rules', body);
     setBusy(false);
     if (isPending(r)) return onSent();
     if (r.ok) return onSaved(r.data);
+    if (rule && r.status === 404) return onGone?.();
     if (r.status === 409) return setErr({ pattern: `A rule for this app or website already exists for ${department || 'the whole company'}.` });
     if (r.status === 422 || r.status === 400) return setErr({ pattern: match === 'domain' ? 'Type just the website, like notion.so.' : 'Type the app’s name, like Microsoft Word.' });
     setErr({ form: message(r.status, r.err.code) });
   }
 
   return (
-    <Modal title="Add productivity rule" open={open} onClose={onClose}>
+    <Modal title={rule ? 'Edit productivity rule' : 'Add productivity rule'} open={open} onClose={onClose}>
       <form method="post" className="stack" onSubmit={submit}>
         <p className="small">Reports count time in this app or site as productive, neutral or unproductive. The change applies to every report, past ones included.</p>
         <div className="grid g2">
@@ -160,7 +176,7 @@ function AddDialog({ open, depts, onClose, onSaved, onSent }: { open: boolean; d
           <label htmlFor="pr-d">Applies to</label>
           <select id="pr-d" value={department} onChange={(e) => setDepartment(e.target.value)} aria-describedby="pr-d-h">
             <option value="">{WHOLE}</option>
-            {depts.map((d) => <option key={d} value={d}>{d}</option>)}
+            {deptChoices.map((d) => <option key={d} value={d}>{d}</option>)}
           </select>
           <span id="pr-d-h" className="small muted">{depts.length ? 'A department’s own rule wins over the company rule for its employees.' : 'Departments appear here once employees have one.'}</span>
         </div>
@@ -169,7 +185,7 @@ function AddDialog({ open, depts, onClose, onSaved, onSent }: { open: boolean; d
         {err.form && <div className="err" role="alert">{err.form}</div>}
         <div className="mf">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn pri" disabled={busy}>{busy ? 'Adding…' : 'Add rule'}</button>
+          <button className="btn pri" disabled={busy}>{busy ? 'Saving…' : rule ? 'Save' : 'Add rule'}</button>
         </div>
       </form>
     </Modal>
