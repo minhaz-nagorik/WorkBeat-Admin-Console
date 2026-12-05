@@ -10,7 +10,8 @@ import { label } from '@/lib/labels';
 import { useList } from '@/components/list';
 
 const MAX_BYTES = 2 * 1024 * 1024, MAX_ROWS = 500;
-type Check = { invalid: { line: number; reasons: string[] }[] };
+// warnings (department-block-rules: department_unknown) are shown but never stop the import.
+type Check = { invalid: { line: number; reasons: string[] }[]; warnings?: { line: number; reasons: string[] }[] };
 
 async function send(path: string, rows: string[][]) {
   try {
@@ -33,6 +34,7 @@ export type ImportSpec = {
 export function CsvImport({ s }: { s: ImportSpec }) {
   const [rows, setRows] = useState<string[][] | null>(null);
   const [bad, setBad] = useState<Map<number, string[]> | null>(null); // by line; null = not checked since the last edit
+  const [warn, setWarn] = useState<Map<number, string[]>>(new Map());
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
@@ -47,7 +49,11 @@ export function CsvImport({ s }: { s: ImportSpec }) {
     setBusy(true);
     const r = await send(`${s.path}/check`, next);
     setBusy(false);
-    if (r.status === 200) return setBad(new Map((r.json.data as Check).invalid.map((x) => [x.line, x.reasons])));
+    if (r.status === 200) {
+      const d = r.json.data as Check;
+      setWarn(new Map((d.warnings ?? []).map((x) => [x.line, x.reasons])));
+      return setBad(new Map(d.invalid.map((x) => [x.line, x.reasons])));
+    }
     setErr(r.status === 413 ? tooBig : message(r.status, r.json?.code ?? ''));
   }
 
@@ -96,13 +102,14 @@ export function CsvImport({ s }: { s: ImportSpec }) {
           <div className="tablewrap"><table>
             <thead><tr><th>Line</th>{s.cols.map((c) => <th key={c}>{c}</th>)}<th>Problem</th><th /></tr></thead>
             <tbody>{L.rows.map(({ r, i }) => {
-              const why = bad?.get(i + 1);
-              const bg = !bad ? undefined : why ? 'var(--bad-soft)' : 'var(--ok-soft)';
+              const why = bad?.get(i + 1), heads = bad ? warn.get(i + 1) : undefined;
+              const bg = !bad ? undefined : why ? 'var(--bad-soft)' : heads ? 'var(--warn-soft)' : 'var(--ok-soft)';
               return (
                 <tr key={i} style={{ background: bg }}>
                   <td className="num">{i + 1}</td>
                   {r.map((v, c) => <td key={c}><input aria-label={`${s.cols[c]}, line ${i + 1}`} value={v} onChange={(e) => edit(i, c, e.target.value)} /></td>)}
-                  <td className="small">{!bad ? '' : why ? why.map((x) => label('importReason', x)).join('. ') : 'OK'}</td>
+                  <td className="small">{!bad ? '' : why ? why.map((x) => label('importReason', x)).join('. ')
+                    : heads ? `OK, but note: ${heads.map((x) => label('importReason', x)).join('. ')}` : 'OK'}</td>
                   <td><button type="button" className="btn sm" onClick={() => remove(i)} aria-label={`Remove line ${i + 1}`}>Remove</button></td>
                 </tr>
               );

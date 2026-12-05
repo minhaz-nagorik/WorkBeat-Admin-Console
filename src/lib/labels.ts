@@ -43,6 +43,9 @@ const MAPS = {
     pattern_invalid: 'Not a valid website name, like example.com', category_invalid: 'Count as must be productive, neutral or unproductive',
     department_invalid: 'Department is longer than 200 characters', reason_too_long: 'Reason is longer than 500 characters',
     private_already: 'WorkBeat already keeps this site private', repeated: 'This entry is on more than one line', exists: 'This entry is already on the list',
+    // department-block-rules
+    scope_mixed: 'This website is blocked for the whole company on one line and for departments on another, or already is',
+    department_unknown: 'No employee is in this department yet',
   },
   companyPauseReason: { public_holiday: 'Public holiday', company_event: 'Company event', office_closure: 'Office closure', other: 'Other' },
   pauseState: { scheduled: 'Scheduled', active: 'Active now', ended: 'Ended', cancelled: 'Cancelled' },

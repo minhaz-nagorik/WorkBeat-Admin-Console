@@ -10,65 +10,107 @@ import { useList } from '@/components/list';
 import { Confirm, ConfirmButton, Modal } from '@/components/confirm';
 import { Field } from '@/components/form';
 import { SiteDialog, type Site } from '@/components/policies/site-dialog';
+import { AppliesTo, deptChoices, deptKey, sameDepts, useDepartments, WHOLE } from '@/components/policies/departments';
 import { AddOrImport, ImportPane } from '@/components/import/csv-import';
 import { blockTemplate } from '@/lib/policy-templates';
 
-type Rule = { id: string; type: 'domain' | 'url'; pattern: string; reason: string | null; created_at: string; created_by_name?: string | null };
+// department null = the whole company (department-block-rules).
+type Rule = { id: string; type: 'domain' | 'url'; pattern: string; reason: string | null; department: string | null; created_at: string; created_by_name?: string | null };
+// One row on screen: one website's rules, the company rule alone or every department rule (never both).
+type Group = { key: string; ids: string[]; type: Rule['type']; pattern: string; reason: string | null; departments: string[]; created_at: string; created_by_name: string | null };
 type Note = { ok: boolean; text: string } | null;
 
 const BLOCKS = { domain: 'Whole site and its subdomains, in every browser and app', url: 'Only this part of the site, in most browsers' };
 const GAP = 'In Firefox on Mac and in Brave, Opera and Vivaldi on Windows only whole-website rules work.';
 const SYNC = 'Online computers update within seconds.';
+const scope = (g: Group) => (g.departments.length ? g.departments.join(', ') : WHOLE);
+const forWhom = (ds: string[]) => (ds.length ? ` for ${ds.join(', ')}` : '');
+
+function groups(rules: Rule[]): Group[] {
+  const m = new Map<string, Group>();
+  for (const r of rules) { // oldest first, so the row shows who blocked the site first
+    const key = `${r.type}|${r.pattern.toLowerCase()}`;
+    const g = m.get(key) ?? { key, ids: [], type: r.type, pattern: r.pattern, reason: null, departments: [], created_at: r.created_at, created_by_name: r.created_by_name ?? null };
+    g.ids.push(r.id);
+    g.reason ??= r.reason;
+    if (r.department !== null) g.departments.push(r.department);
+    m.set(key, g);
+  }
+  return [...m.values()].map((g) => ({ ...g, departments: g.departments.sort((a, b) => a.localeCompare(b)) }))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at)); // newest first, as before
+}
 
 export default function BlockList() {
   const me = useMe();
   const canEdit = can(me, 'policy.edit');
   const rules = useData<Rule[]>('/v1/block-rules');
+  // Departments employees have: for the picker, and to mark a rule whose department nobody is in.
+  const depts = useDepartments(canEdit);
+  const known = new Set((depts ?? []).map(deptKey));
+  const [dept, setDept] = useState<string>('all'); // 'all', '' = whole company, or a department key
   const [note, setNote] = useState<Note>(null);
-  const [editing, setEditing] = useState<Rule | 'new' | null>(null);
-  const L = useList(rules.data ?? [], (r) => [r.pattern, r.reason, r.created_by_name, BLOCKS[r.type]].join(' '));
+  const [editing, setEditing] = useState<Group | 'new' | null>(null);
+  const all = rules.data ?? [];
+  const grouped = groups(all);
+  // A department's filter also lists the company-wide blocks: everything its employees can't open.
+  const inDept = grouped.filter((g) => dept === 'all' || !g.departments.length || (dept !== '' && g.departments.some((d) => deptKey(d) === dept)));
+  const ruleDepts = [...new Map(all.filter((r) => r.department).map((r) => [deptKey(r.department), r.department!] as const)).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const L = useList(inDept, (g) => [g.pattern, g.reason, g.created_by_name, BLOCKS[g.type], scope(g)].join(' '));
+  const swap = (ids: string[], add: Rule[]) => rules.set((d) => d && [...add, ...d.filter((x) => !ids.includes(x.id))]);
+  const gone = () => { setNote({ ok: false, text: 'This rule was changed or deleted just now. The list is updated.' }); rules.reload(); };
 
-  async function remove(r: Rule) {
-    const res = await call('DELETE', `/v1/block-rules/${r.id}`);
+  async function remove(g: Group) {
+    const res = await call('POST', '/v1/block-rules/delete', { ids: g.ids });
     if (isPending(res)) return setNote({ ok: true, text: SENT });
-    if (res.ok || res.status === 404) {
-      rules.set((d) => d && d.filter((x) => x.id !== r.id));
-      return setNote({ ok: true, text: res.ok ? `${r.pattern} is no longer blocked. ${SYNC}` : 'This rule was already deleted.' });
-    }
+    if (res.ok) { swap(g.ids, []); return setNote({ ok: true, text: `${g.pattern} is no longer blocked${forWhom(g.departments)}. ${SYNC}` }); }
+    if (res.status === 404) return gone();
     setNote({ ok: false, text: message(res.status, res.err.code) });
   }
 
-  function saved(r: Rule, isNew: boolean) {
+  function saved(rs: Rule[], old: Group | null) {
     setEditing(null);
-    rules.set((d) => d && (isNew ? [r, ...d] : d.map((x) => (x.id === r.id ? r : x))));
-    setNote({ ok: true, text: `${isNew ? 'Rule added' : 'Rule saved'}. ${SYNC}` });
+    swap(old?.ids ?? [], rs);
+    const ds = rs.flatMap((r) => (r.department ? [r.department] : []));
+    setNote({ ok: true, text: `${rs[0].pattern} ${old ? 'rule saved' : 'blocked'}${forWhom(ds)}. ${SYNC}` });
   }
 
   return (
     <>
-      <PageHead title="Block list" sub="Websites employees can't open on company computers. New rules reach every online computer within seconds."
+      <PageHead title="Block list" sub="Websites employees can't open on company computers, for the whole company or chosen departments. New rules reach every online computer within seconds."
         right={canEdit && <button className="btn pri" onClick={() => setEditing('new')}>Add rule</button>} />
       {note && <div className={`notice ${note.ok ? 'ok' : 'warn'}`} role="status">{note.text}</div>}
       <PendingList resource={['block_rule', 'sensitive_domain']} />
 
       <Loaded s={rules}>{(data) => (
         <div className="card stack">
-          <div className="toolbar">{L.search('Search rules, reasons or people')}</div>
+          <div className="toolbar">
+            {L.search('Search rules, reasons or people')}
+            <select aria-label="Applies to" style={{ maxWidth: 200 }} value={dept} onChange={(e) => setDept(e.target.value)}>
+              <option value="all">All departments</option>
+              <option value="">{WHOLE}</option>
+              {ruleDepts.map(([k, d]) => <option key={k} value={k}>{d}</option>)}
+            </select>
+          </div>
           <div className="tablewrap">
             <table>
-              <thead><tr><th>Rule</th><th>Blocks</th><th>Reason</th><th>Added by</th><th>Added</th>{canEdit && <th><span className="sr-only">Actions</span></th>}</tr></thead>
+              <thead><tr><th>Rule</th><th>Applies to</th><th>Blocks</th><th>Reason</th><th>Added by</th><th>Added</th>{canEdit && <th><span className="sr-only">Actions</span></th>}</tr></thead>
               <tbody>
-                {!L.rows.length ? <tr><td colSpan={6} className="muted">{data.length ? 'No rules match your search.' : 'Nothing is blocked yet.'}</td></tr>
-                  : L.rows.map((r) => (
-                    <tr key={r.id}>
-                      <td className="mono">{r.pattern}</td>
-                      <td className="small">{BLOCKS[r.type]}{r.type === 'url' && <div className="muted">{GAP}</div>}</td>
-                      <td>{r.reason || <span className="muted">—</span>}</td>
-                      <td>{r.created_by_name ?? '—'}</td>
-                      <td className="small muted" title={full(r.created_at, me.tz)}>{when(r.created_at, me.tz)}</td>
+                {!L.rows.length ? <tr><td colSpan={7} className="muted">{data.length ? 'No rules match.' : 'Nothing is blocked yet.'}</td></tr>
+                  : L.rows.map((g) => (
+                    <tr key={g.key}>
+                      <td className="mono">{g.pattern}</td>
+                      <td>{!g.departments.length ? <span className="muted">{WHOLE}</span> : g.departments.map((d, i) => (
+                        <span key={d}>{i > 0 && ', '}{d}{depts && !known.has(deptKey(d)) && <span className="small muted"> (no employees, so this blocks nobody)</span>}</span>
+                      ))}</td>
+                      <td className="small">{BLOCKS[g.type]}{g.type === 'url' && <div className="muted">{GAP}</div>}</td>
+                      <td>{g.reason || <span className="muted">—</span>}</td>
+                      <td>{g.created_by_name ?? '—'}</td>
+                      <td className="small muted" title={full(g.created_at, me.tz)}>{when(g.created_at, me.tz)}</td>
                       {canEdit && <td><div className="row">
-                        <button className="btn sm" onClick={() => setEditing(r)}>Edit</button>
-                        <ConfirmButton label="Delete" question={`Delete the rule for ${r.pattern}? Employees can open it again once computers update.`} onConfirm={() => remove(r)} />
+                        <button className="btn sm" aria-label={`Edit rule for ${g.pattern}, ${scope(g)}`} onClick={() => setEditing(g)}>Edit</button>
+                        <ConfirmButton label="Delete" question={g.departments.length
+                          ? `Delete the rule for ${g.pattern} in ${g.departments.join(', ')}? ${g.departments.length === 1 ? 'This department' : 'These departments'} can open it again once computers update.`
+                          : `Delete the rule for ${g.pattern}? Employees can open it again once computers update.`} onConfirm={() => remove(g)} />
                       </div></td>}
                     </tr>
                   ))}
@@ -81,60 +123,71 @@ export default function BlockList() {
 
       <PrivateSites canEdit={canEdit} />
 
-      <RuleDialog rule={editing} onClose={() => setEditing(null)} onSaved={saved} onSent={() => { setEditing(null); setNote({ ok: true, text: SENT }); }} />
+      <RuleDialog rule={editing} depts={depts ?? []} onClose={() => setEditing(null)} onSaved={saved}
+        onSent={() => { setEditing(null); setNote({ ok: true, text: SENT }); }} onGone={() => { setEditing(null); gone(); }} />
     </>
   );
 }
 
-function RuleDialog({ rule, onClose, onSaved, onSent }: { rule: Rule | 'new' | null; onClose: () => void; onSaved: (r: Rule, isNew: boolean) => void; onSent: () => void }) {
-  const isNew = rule === 'new';
+function RuleDialog({ rule, depts, onClose, onSaved, onSent, onGone }: {
+  rule: Group | 'new' | null; depts: string[]; onClose: () => void; onSaved: (r: Rule[], old: Group | null) => void; onSent: () => void; onGone: () => void;
+}) {
+  const group = rule && rule !== 'new' ? rule : null;
   const [type, setType] = useState<'domain' | 'url'>('domain'); // url only when editing an older rule
   const [pattern, setPattern] = useState('');
   const [reason, setReason] = useState('');
+  const [some, setSome] = useState(false); // chosen departments instead of the whole company
+  const [picked, setPicked] = useState<string[]>([]);
   const [err, setErr] = useState<{ pattern?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
   const [csv, setCsv] = useState(false);
   useEffect(() => {
     if (!rule) return;
     setErr({}); setCsv(false);
-    if (rule === 'new') { setType('domain'); setPattern(''); setReason(''); }
-    else { setType(rule.type); setPattern(rule.pattern); setReason(rule.reason ?? ''); }
-  }, [rule]);
+    setType(group?.type ?? 'domain'); setPattern(group?.pattern ?? ''); setReason(group?.reason ?? '');
+    setSome(!!group?.departments.length); setPicked(group?.departments ?? []);
+  }, [rule]); // eslint-disable-line react-hooks/exhaustive-deps
+  const choices = deptChoices(depts, group?.departments);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const p = pattern.trim();
+    if (some && !picked.length) return setErr({ form: 'Choose at least one department, or Whole company.' });
+    // Whole websites only for new rules (A20); an older url rule stays a url rule.
+    const body = { type, pattern: pattern.trim(), reason: reason.trim() || null, ...(some ? { departments: picked } : {}) };
+    if (group && body.pattern === group.pattern && body.reason === (group.reason || null) && sameDepts(some ? picked : [], group.departments)) return onClose();
     setBusy(true); setErr({});
-    const r = isNew
-      ? await call<Rule>('POST', '/v1/block-rules', { type: 'domain', pattern: p, reason: reason.trim() || undefined }) // whole websites only (A20)
-      : await call<Rule>('PATCH', `/v1/block-rules/${(rule as Rule).id}`, { pattern: p, reason: reason.trim() });
+    // Adding: one rule per chosen department. Editing: the site's rules are replaced in one request.
+    const r = group ? await call<Rule[]>('POST', '/v1/block-rules/replace', { ids: group.ids, ...body })
+      : await call<Rule | Rule[]>('POST', '/v1/block-rules', body);
     setBusy(false);
     if (isPending(r)) return onSent();
-    if (r.ok) return onSaved(r.data, isNew);
-    if (r.status === 409) return setErr({ pattern: 'This rule already exists.' });
+    if (r.ok) return onSaved(Array.isArray(r.data) ? r.data : [r.data], group);
+    if (group && r.status === 404) return onGone();
+    if (r.status === 409) return setErr({ pattern: 'This website is already blocked, for the whole company or for some departments. Edit its row instead.' });
     if (r.status === 422 || r.status === 400) return setErr({ pattern: type === 'domain' ? 'Type just the website, like facebook.com.' : 'Type the site and path, like youtube.com/shorts.' });
-    if (r.status === 404) return setErr({ form: 'This rule was already deleted.' });
     setErr({ form: message(r.status, r.err.code) });
   }
 
   return (
-    <Modal title={isNew ? 'Block websites' : 'Edit rule'} open={!!rule} onClose={onClose}>
-      {isNew && <AddOrImport csv={csv} onPick={setCsv} one="One website" />}
+    <Modal title={group ? 'Edit rule' : 'Block websites'} open={!!rule} onClose={onClose}>
+      {!group && <AddOrImport csv={csv} onPick={setCsv} one="One website" />}
       {csv ? (
-        <ImportPane text="Block many websites at once from a CSV file with the columns website and reason."
+        <ImportPane text="Block many websites at once from a CSV file with the columns website, reason and department."
           template={blockTemplate} href="/block-list/import" onClose={onClose} />
       ) : (
       <form method="post" className="stack" onSubmit={submit}>
         <Field id="bl-pat" type="text" label="Website address" required maxLength={2048} autoFocus spellCheck={false} placeholder={type === 'url' ? 'youtube.com/shorts' : 'facebook.com'}
           hint={type === 'domain' ? 'Blocks the whole website and its subdomains, like m.facebook.com, in every browser and app.' : undefined}
           value={pattern} error={err.pattern} onChange={(e) => setPattern(e.target.value)} />
+        <AppliesTo name="bl-scope" some={some} onSome={setSome} picked={picked} onPicked={setPicked} choices={choices}
+          hint="Employees in the chosen departments can't open it. Everyone else still can." />
         <Field id="bl-why" type="text" label="Reason (employees see this)" maxLength={120} placeholder="Not allowed on company computers"
           value={reason} onChange={(e) => setReason(e.target.value)} />
         <p className="small muted">{SYNC}</p>
         {err.form && <div className="err" role="alert">{err.form}</div>}
         <div className="mf">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn pri" disabled={busy}>{busy ? 'Saving…' : isNew ? 'Block it' : 'Save'}</button>
+          <button className="btn pri" disabled={busy}>{busy ? 'Saving…' : group ? 'Save' : 'Block it'}</button>
         </div>
       </form>
       )}

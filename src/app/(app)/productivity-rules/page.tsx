@@ -11,6 +11,7 @@ import { ConfirmButton, Modal } from '@/components/confirm';
 import { Field } from '@/components/form';
 import { AddOrImport, ImportPane } from '@/components/import/csv-import';
 import { productivityTemplate } from '@/lib/policy-templates';
+import { AppliesTo, deptChoices, deptKey, sameDepts, useDepartments, WHOLE } from '@/components/policies/departments';
 
 type Cat = 'productive' | 'neutral' | 'unproductive';
 // department null = the whole company; a department rule wins for that department's employees.
@@ -22,9 +23,6 @@ type Group = { key: string; ids: string[]; match_type: Rule['match_type']; patte
 const CATS = options('category') as [Cat, string][];
 const COLOR: Record<Cat, string> = { productive: 'var(--prod)', neutral: 'var(--neu)', unproductive: 'var(--unprod)' };
 const RECALC = 'Reports were recalculated, past ones included.';
-const WHOLE = 'Whole company';
-// Same department ignoring case and surrounding spaces, as the backend matches it.
-const deptKey = (d: string | null) => (d ?? '').trim().toLowerCase();
 const scope = (g: Group) => (g.departments.length ? g.departments.join(', ') : WHOLE);
 const where = (g: Group) => (g.departments.length ? ` for ${g.departments.join(', ')}` : '');
 
@@ -50,10 +48,7 @@ export default function ProductivityRules() {
   const rules = useData<Rule[]>('/v1/productivity-rules');
   const [cat, setCat] = useState<Cat | 'all'>('all');
   const [dept, setDept] = useState<string>('all'); // 'all', '' = whole company, or a department key
-  const emps = useData<{ department: string | null }[]>(canEdit ? '/v1/employees' : null);
-  // One entry per department key, first spelling wins.
-  const depts = [...new Map((emps.data ?? []).filter((e) => e.department?.trim()).map((e) => [deptKey(e.department), e.department!.trim()] as const)).values()]
-    .sort((a, b) => a.localeCompare(b));
+  const depts = useDepartments(canEdit) ?? [];
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Group | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -165,17 +160,14 @@ function RuleDialog({ open, group, depts, onClose, onSaved, onSent, onGone }: {
     setCsv(false); setMatch(group?.match_type ?? 'app'); setCategory(group?.category ?? 'productive'); setPattern(group?.pattern ?? '');
     setSome(!!group?.departments.length); setPicked(group?.departments ?? []); setErr({});
   }, [open, group]);
-  // The group's own departments stay selectable even when no employee has them now.
-  const choices = [...new Map([...depts, ...(group?.departments ?? [])].map((d) => [deptKey(d), d] as const)).values()].sort((a, b) => a.localeCompare(b));
-  const isPicked = (d: string) => picked.some((x) => deptKey(x) === deptKey(d));
-  const toggle = (d: string, on: boolean) => setPicked(on ? [...picked, d] : picked.filter((x) => deptKey(x) !== deptKey(d)));
+  const choices = deptChoices(depts, group?.departments);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (some && !picked.length) return setErr({ form: 'Choose at least one department, or Whole company.' });
     const body = { match_type: match, pattern: pattern.trim(), category, ...(some ? { departments: picked } : { department: null }) };
     const same = group && body.match_type === group.match_type && body.pattern === group.pattern && body.category === group.category
-      && picked.length === group.departments.length && group.departments.every(isPicked) && some === !!group.departments.length;
+      && sameDepts(some ? picked : [], group.departments);
     if (same) return onClose();
     setBusy(true); setErr({});
     // Adding: one rule per chosen department. Editing: the group's rules are replaced in one request (group-productivity-rules).
@@ -213,23 +205,8 @@ function RuleDialog({ open, group, depts, onClose, onSaved, onSent, onGone }: {
             </select>
           </div>
         </div>
-        <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }} aria-describedby="pr-d-h">
-          <legend>Applies to</legend>
-          <div className="stack" style={{ gap: 6 }}>
-            <label className="radio-row"><input type="radio" name="pr-scope" checked={!some} onChange={() => setSome(false)} /> {WHOLE}</label>
-            <label className="radio-row"><input type="radio" name="pr-scope" checked={some} disabled={!choices.length} onChange={() => setSome(true)} /> Chosen departments</label>
-            {some && (
-              <div className="row" role="group" aria-label="Departments" style={{ paddingLeft: 12, gap: 12 }}>
-                {choices.map((d) => (
-                  <label key={d} className="row" style={{ gap: 6 }}>
-                    <input type="checkbox" checked={isPicked(d)} onChange={(e) => toggle(d, e.target.checked)} /> {d}
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
-          <span id="pr-d-h" className="small muted">{choices.length ? 'A department’s own rule wins over the company rule for its employees.' : 'Departments appear here once employees have one.'}</span>
-        </fieldset>
+        <AppliesTo name="pr-scope" some={some} onSome={setSome} picked={picked} onPicked={setPicked} choices={choices}
+          hint="A department’s own rule wins over the company rule for its employees." />
         <Field id="pr-p" type="text" label={match === 'app' ? 'App name' : 'Website address'} required maxLength={255} autoFocus
           placeholder={match === 'app' ? 'Microsoft Word' : 'notion.so'} value={pattern} error={err.pattern} onChange={(e) => setPattern(e.target.value)} />
         {err.form && <div className="err" role="alert">{err.form}</div>}
