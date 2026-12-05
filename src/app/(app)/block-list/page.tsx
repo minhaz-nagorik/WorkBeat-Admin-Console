@@ -13,6 +13,7 @@ import { SiteDialog, type Site } from '@/components/policies/site-dialog';
 import { AppliesTo, deptChoices, deptKey, sameDepts, useDepartments, WHOLE } from '@/components/policies/departments';
 import { AddOrImport, ImportPane } from '@/components/import/csv-import';
 import { blockTemplate } from '@/lib/policy-templates';
+import { SiteLink } from '@/components/site-link';
 
 // department null = the whole company (department-block-rules).
 type Rule = { id: string; type: 'domain' | 'url'; pattern: string; reason: string | null; department: string | null; created_at: string; created_by_name?: string | null };
@@ -98,7 +99,7 @@ export default function BlockList() {
                 {!L.rows.length ? <tr><td colSpan={7} className="muted">{data.length ? 'No rules match.' : 'Nothing is blocked yet.'}</td></tr>
                   : L.rows.map((g) => (
                     <tr key={g.key}>
-                      <td className="mono">{g.pattern}</td>
+                      <td className="mono"><SiteLink site={g.pattern} /></td>
                       <td>{!g.departments.length ? <span className="muted">{WHOLE}</span> : g.departments.map((d, i) => (
                         <span key={d}>{i > 0 && ', '}{d}{depts && !known.has(deptKey(d)) && <span className="small muted"> (no employees, so this blocks nobody)</span>}</span>
                       ))}</td>
@@ -233,7 +234,7 @@ function PrivateSites({ canEdit }: { canEdit: boolean }) {
                   : `Remove ${s.pattern}? WorkBeat will start recording visits to it.`} />
             ) : (
               <span key={s.id} className="chip">
-                {s.pattern}{s.source === 'workbeat' ? <span className="tag" style={{ fontFamily: 'inherit' }}>Set by WorkBeat</span>
+                <SiteLink site={s.pattern} />{s.source === 'workbeat' ? <span className="tag" style={{ fontFamily: 'inherit' }}>Set by WorkBeat</span>
                   : s.is_default && <span className="tag" style={{ fontFamily: 'inherit' }}>Default</span>}
                 {canEdit && s.source !== 'workbeat' && <button aria-label={`Remove ${s.pattern}`} onClick={() => setRemoving(s.id)}>×</button>}
               </span>

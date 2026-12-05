@@ -8,6 +8,7 @@ import { when } from '@/lib/time';
 import { useList } from '@/components/list';
 import { ConfirmButton } from '@/components/confirm';
 import { SiteDialog, type Site } from '@/components/policies/site-dialog';
+import { SiteLink } from '@/components/site-link';
 
 const PATH = '/v1/staff/sensitive-domains';
 const SYNC = "Every company's computers update within 30 minutes.";
@@ -42,7 +43,7 @@ export default function StaffPrivateSites() {
                   {!L.rows.length ? <tr><td colSpan={4} className="muted">{data.length ? 'No site matches.' : 'No WorkBeat private sites yet.'}</td></tr>
                     : L.rows.map((s) => (
                       <tr key={s.id}>
-                        <td className="mono">{s.pattern}</td>
+                        <td className="mono"><SiteLink site={s.pattern} /></td>
                         <td>{s.created_by_name ?? '—'}</td>
                         <td className="small">{when(s.created_at, 'UTC')}</td>
                         <td><ConfirmButton label="Remove" question={`Remove ${s.pattern}? WorkBeat will start recording visits to it at every company, unless a company has it on its own list.`} onConfirm={() => remove(s)} /></td>

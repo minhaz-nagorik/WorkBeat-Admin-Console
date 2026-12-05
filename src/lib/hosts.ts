@@ -10,3 +10,8 @@ export function isOwnHost(host: string, extra = process.env.APP_HOSTS ?? '') {
   const listed = extra.split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
   return !host || OWN.includes(host) || listed.includes(host) || OWN_SUFFIXES.some((s) => host.endsWith(s));
 }
+
+// clickable-site-names: a policy list's website, or website and path, as the https link it opens; null for anything
+// else (an app name, a scheme, a port, a leading dot), which stays plain text.
+const SITE = /^(?=[^/]{1,253}(\/|$))[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.[a-z][a-z0-9-]*[a-z0-9](\/[^\s"'<>\\]*)?$/i;
+export const siteUrl = (site: string) => (SITE.test(site.trim()) ? `https://${site.trim()}` : null);

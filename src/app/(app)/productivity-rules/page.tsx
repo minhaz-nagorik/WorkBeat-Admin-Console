@@ -11,6 +11,7 @@ import { ConfirmButton, Modal } from '@/components/confirm';
 import { Field } from '@/components/form';
 import { AddOrImport, ImportPane } from '@/components/import/csv-import';
 import { productivityTemplate } from '@/lib/policy-templates';
+import { SiteLink } from '@/components/site-link';
 import { AppliesTo, deptChoices, deptKey, sameDepts, useDepartments, WHOLE } from '@/components/policies/departments';
 
 type Cat = 'productive' | 'neutral' | 'unproductive';
@@ -113,7 +114,7 @@ export default function ProductivityRules() {
                 {!L.rows.length ? <tr><td colSpan={5} className="muted">{data.length ? 'No rules match.' : 'No rules yet. Everything counts as neutral.'}</td></tr>
                   : L.rows.map((g) => (
                     <tr key={g.key}>
-                      <td className={g.match_type === 'domain' ? 'mono' : undefined}>{g.pattern}</td>
+                      <td className={g.match_type === 'domain' ? 'mono' : undefined}>{g.match_type === 'domain' ? <SiteLink site={g.pattern} /> : g.pattern}</td>
                       <td><span className="tag">{label('matchType', g.match_type)}</span></td>
                       <td className={g.departments.length ? undefined : 'muted'}>{scope(g)}</td>
                       <td>{canEdit ? (
