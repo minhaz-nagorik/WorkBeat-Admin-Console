@@ -1,10 +1,10 @@
 'use client';
 import { isPending } from '@/components/pending';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { call, message } from '@/lib/client';
 import { downloadTemplate } from '@/lib/employee-template';
 import { Combo, Field } from '@/components/form';
-import { ConfirmButton, Modal } from '@/components/confirm';
+import { Modal } from '@/components/confirm';
 import { AddOrImport, ImportPane } from '@/components/import/csv-import';
 
 export type Presence = 'active' | 'idle' | 'offline' | 'paused' | 'no_device';
@@ -96,24 +96,44 @@ function releases(devices: Employee['devices']) {
 export function DeleteEmployees({ emps, onDeleted, onSent, onStale }: {
   emps: Employee[]; onDeleted: (n: number) => void; onSent: () => void; onStale: () => void;
 }) {
+  // A pop-up, not a line: deleting people is the most destructive action here (A7, rule 8). Cancel takes focus.
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (open) cancel.current?.focus(); }, [open]);
+  const close = () => { setOpen(false); setErr(null); };
   async function remove() {
+    setBusy(true); setErr(null);
     const r = await call<{ deleted: number }>('POST', '/v1/employees/delete', { ids: emps.map((e) => e.id) });
-    if (isPending(r)) return onSent();
-    if (r.ok) return onDeleted(r.data.deleted);
-    if (r.status === 404) return onStale();
+    setBusy(false);
+    if (isPending(r)) { close(); return onSent(); }
+    if (r.ok) { close(); return onDeleted(r.data.deleted); }
+    if (r.status === 404) { close(); return onStale(); }
     setErr(message(r.status, r.err.code));
   }
-  if (err) return (
-    <div className="notice warn" role="alert" style={{ flexDirection: 'column', gap: 6 }}>
-      <span>{err}</span>
-      <button className="btn sm" onClick={() => setErr(null)}>OK</button>
-    </div>
-  );
   const n = emps.length;
   const who = n === 1 ? emps[0].name : `${n} employees`;
   return (
-    <ConfirmButton label={`Delete selected employees (${n})`} action={`Delete ${who}`} onConfirm={remove}
-      question={`Delete ${who}? ${releases(emps.flatMap((e) => e.devices))}Everything recorded about ${n === 1 ? 'them' : 'all of them'} is deleted: activity, screenshots, alerts and their hours in every report, past ones included. This can't be undone.`} />
+    <>
+      <button className="btn sm danger" onClick={() => setOpen(true)}>{`Delete selected employees (${n})`}</button>
+      <Modal title={`Delete ${who}?`} open={open} onClose={close}>
+        <div className="stack">
+          {n > 1 && (
+            <ul className="small" style={{ margin: 0, paddingLeft: 18, maxHeight: 160, overflowY: 'auto' }}>
+              {emps.map((e) => <li key={e.id}>{e.name}</li>)}
+            </ul>
+          )}
+          <p style={{ margin: 0 }}>{releases(emps.flatMap((e) => e.devices))}Everything recorded about {n === 1 ? 'them' : 'all of them'} is
+            deleted: activity, screenshots, alerts and their hours in every report, past ones included.</p>
+          <p style={{ margin: 0 }}><b>This can&apos;t be undone.</b></p>
+          {err && <div className="notice warn" role="alert">{err}</div>}
+          <div className="mf">
+            <button ref={cancel} className="btn" onClick={close} disabled={busy}>Cancel</button>
+            <button className="btn danger" onClick={remove} disabled={busy}>{busy ? 'Deleting…' : `Delete ${who}`}</button>
+          </div>
+        </div>
+      </Modal>
+    </>
   );
 }

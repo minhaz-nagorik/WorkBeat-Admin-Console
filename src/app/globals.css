@@ -40,6 +40,8 @@ h2 { font-size: 16px; font-weight: 600; }
 h3 { font-size: 14px; font-weight: 600; }
 p { margin: 0; }
 a { color: var(--accent); }
+/* Website names (SiteLink): the colour and ↗ mark them as links, no underline. */
+a.site-link { text-decoration: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mono, code { font-family: var(--f-mono); font-size: 12.5px; }
@@ -123,7 +125,7 @@ tr.click:hover td { background: var(--surface-2); }
 .tag { font-family: var(--f-mono); font-size: 11.5px; padding: 1px 7px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 
 /* buttons + forms */
-.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-weight: 500; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.btn { border: 1px solid var(--line); background: var(--surface); color: var(--fg); text-decoration: none; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-weight: 500; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
 .btn:hover { background: var(--surface-2); }
 .btn.pri { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 .btn.pri:hover { filter: brightness(1.07); }
@@ -336,6 +338,53 @@ input:disabled { opacity: .5; }
 .radio-row:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .radio-row input { margin-top: 3px; }
 details > summary { cursor: pointer; }
+/* Applies to (AppliesTo): two scope cards, then a department picker. */
+.applies { border: 0; padding: 0; margin: 0; gap: 8px; }
+.applies legend { font-size: 12.5px; font-weight: 500; padding: 0; margin-bottom: 6px; }
+.scope-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (max-width: 520px) { .scope-cards { grid-template-columns: 1fr; } }
+.scope-card { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; cursor: pointer; background: var(--surface); }
+.scope-card > span { display: flex; flex-direction: column; gap: 2px; }
+.scope-card input { margin-top: 3px; accent-color: var(--accent); }
+.scope-card:hover { border-color: var(--accent); }
+.scope-card:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.scope-card:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scope-card.off { opacity: .55; cursor: not-allowed; }
+.dept-picker { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.dept-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dept-tools input[type=search] { flex: 1 1 180px; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font: inherit; color: var(--fg); }
+.dept-actions { margin-left: auto; display: flex; gap: 12px; }
+.dept-actions .linkbtn { text-decoration: none; font-weight: 500; }
+.dept-actions .linkbtn:disabled { color: var(--muted); cursor: default; opacity: .6; }
+.dept-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; max-height: 196px; overflow-y: auto; padding: 2px; }
+.dept-check { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); cursor: pointer; min-width: 0; }
+.dept-check span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dept-check input { accent-color: var(--accent); flex: none; }
+.dept-check:hover { border-color: var(--accent); }
+.dept-check:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.dept-check:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.dept-chosen { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.dept-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--accent-soft); color: var(--fg); border: 1px solid var(--accent); border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 12.5px; }
+.dept-chip button { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 14px; line-height: 1; padding: 0 4px; border-radius: 50%; }
+.dept-chip button:hover { color: var(--fg); }
+.dept-chip button:focus-visible { outline: 2px solid var(--accent); }
+
+/* A rule's departments (AppliedDepartments): a pill with the count that opens a panel of names. */
+.depts-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 10px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--fg); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.depts-pill:hover { border-color: var(--accent); }
+.depts-pill[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.depts-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.depts-caret { color: var(--muted); font-size: 11px; transition: transform .15s; }
+.depts-pill[aria-expanded="true"] .depts-caret { transform: rotate(180deg); }
+.depts-warn { font-size: 11.5px; color: var(--muted); border-left: 1px solid var(--line); padding-left: 6px; }
+.depts-panel { position: fixed; z-index: 20; width: 260px; max-height: 280px; overflow-y: auto; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: 8px; }
+.depts-head { font-size: 12px; color: var(--muted); padding: 2px 6px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.depts-panel ul { list-style: none; margin: 0; padding: 0; }
+.depts-panel li { display: flex; flex-direction: column; padding: 5px 6px; border-radius: 6px; }
+.depts-panel li:hover { background: var(--surface-2); }
+.depts-name { font-weight: 500; }
 .dnsrec { display: grid; grid-template-columns: auto auto minmax(0,1fr) auto; gap: 6px 10px; align-items: center; margin-top: 6px; background: var(--surface-2); border-radius: 6px; padding: 8px 10px; }
 .dnsrec .mono { overflow-wrap: anywhere; }
 

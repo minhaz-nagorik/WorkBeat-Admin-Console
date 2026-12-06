@@ -5,7 +5,7 @@ export function SiteLink({ site }: { site: string }) {
   const href = siteUrl(site);
   if (!href) return <>{site}</>;
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`${site} (opens in a new tab)`}>
+    <a className="site-link" href={href} target="_blank" rel="noopener noreferrer" aria-label={`${site} (opens in a new tab)`}>
       {site}<span aria-hidden="true"> ↗</span>
     </a>
   );

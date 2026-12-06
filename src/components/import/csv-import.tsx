@@ -2,7 +2,7 @@
 // CSV import (employee-directory, import-policy-lists): choose a file, every line is checked and shown green or red,
 // fix or remove lines, then import all or nothing.
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { message } from '@/lib/client';
 import { readCsv, writeCsv } from '@/lib/csv';
 import { SENT } from '@/components/pending';
@@ -10,6 +10,7 @@ import { label } from '@/lib/labels';
 import { useList } from '@/components/list';
 
 const MAX_BYTES = 2 * 1024 * 1024, MAX_ROWS = 500;
+const RECHECK_MS = 800; // after the last edit or removal, the lines are checked again by themselves (import-auto-check)
 // warnings (department-block-rules: department_unknown) are shown but never stop the import.
 type Check = { invalid: { line: number; reasons: string[] }[]; warnings?: { line: number; reasons: string[] }[] };
 
@@ -24,6 +25,9 @@ async function send(path: string, rows: string[][]) {
 export type ImportSpec = {
   path: string; // e.g. /v1/employees/import; its /check answers which lines are wrong
   cols: string[]; header: string; // header = the template's first column, lower case
+  // The last column is a list (departments, policy-import-department-lists): cells past it belong to it, as an
+  // unquoted "Sales, Marketing" splits into two cells. Joined with ", " so the line keeps every name.
+  lastIsList?: boolean;
   noun: [string, string]; // one, many
   back: string; backLabel: string;
   template: () => void;
@@ -42,12 +46,17 @@ export function CsvImport({ s }: { s: ImportSpec }) {
   const n = (k: number) => `${k} ${k === 1 ? s.noun[0] : s.noun[1]}`;
   const tooBig = `This file is too large. Import at most ${MAX_ROWS} ${s.noun[1]} at a time.`;
 
+  const sent = useRef<string[][] | null>(null); // the lines last sent to /check
+  const seq = useRef(0); // only the newest check's answer counts
+
   async function check(next: string[][]) {
     if (next.length > MAX_ROWS) { setRows(null); return setErr(`This file has ${n(next.length)}. Import at most ${MAX_ROWS} at a time; split it into smaller files.`); }
+    sent.current = next; const mine = ++seq.current;
     setRows(next); setBad(null); setErr(null);
     if (!next.length) return setErr('The file has no lines to import.');
     setBusy(true);
     const r = await send(`${s.path}/check`, next);
+    if (mine !== seq.current) return; // edited meanwhile: a newer check follows
     setBusy(false);
     if (r.status === 200) {
       const d = r.json.data as Check;
@@ -61,8 +70,17 @@ export function CsvImport({ s }: { s: ImportSpec }) {
     const f = e.target.files?.[0]; e.target.value = '';
     if (!f) return;
     if (f.size > MAX_BYTES) { setRows(null); return setErr(tooBig); }
-    check(readCsv(await f.text(), s.header).map((r) => s.cols.map((_, i) => r[i] ?? '')));
+    const last = s.cols.length - 1;
+    check(readCsv(await f.text(), s.header).map((r) => s.cols.map((_, i) => (s.lastIsList && i === last
+      ? r.slice(i).map((x) => x.trim()).filter(Boolean).join(', ') : r[i] ?? ''))));
   }
+
+  // An edit or removal changes `rows`: check again once the typing stops.
+  useEffect(() => {
+    if (!rows?.length || rows === sent.current) return;
+    const t = setTimeout(() => check(rows), RECHECK_MS);
+    return () => clearTimeout(t);
+  }, [rows]); // eslint-disable-line react-hooks/exhaustive-deps -- check is recreated each render; rows alone decides
 
   const edit = (i: number, c: number, v: string) => { setRows(rows!.map((r, j) => (j === i ? r.map((x, k) => (k === c ? v : x)) : r))); setBad(null); };
   const remove = (i: number) => { setRows(rows!.filter((_, j) => j !== i)); setBad(null); };
@@ -91,11 +109,16 @@ export function CsvImport({ s }: { s: ImportSpec }) {
         <button type="button" className="btn sm" onClick={s.template}>Download template</button>
         <label className="btn sm" htmlFor="imp-file">{rows ? 'Choose another file…' : 'Choose file…'}</label>
         <input type="file" id="imp-file" accept=".csv,text/csv" onChange={pick} style={{ position: 'absolute', opacity: 0, width: 1, height: 1 }} />
+        {rows && rows.length > 0 && (
+          <span className="small muted" style={{ marginLeft: 'auto' }} aria-hidden="true">
+            {busy || (!bad && !err) ? 'Checking…' : bad ? <span style={{ color: 'var(--ok)' }}>Checked ✓</span> : 'Not checked'}
+          </span>
+        )}
       </div>
       {rows && rows.length > 0 && (
         <>
           <p className="small" role="status">
-            {busy ? 'Checking…' : !bad ? 'You changed the list. Check it again before importing.'
+            {busy ? 'Checking…' : !bad ? 'Checking your changes…'
               : nBad ? `${nBad} of ${rows.length} ${rows.length === 1 ? 'line has' : 'lines have'} a problem. Fix or remove the red lines, or cancel and fix the file.`
               : `All ${n(rows.length)} ready to import.`}
           </p>
@@ -121,7 +144,6 @@ export function CsvImport({ s }: { s: ImportSpec }) {
       {err && <div className="err" role="alert">{err}</div>}
       <div className="mf">
         <Link className="btn" href={s.back}>Cancel import</Link>
-        {rows && !bad && <button type="button" className="btn" onClick={() => check(rows)} disabled={busy}>Check again</button>}
         <button type="button" className="btn pri" onClick={run} disabled={!rows?.length || !bad || nBad > 0 || busy}>
           {busy ? 'Working…' : `Import ${n(rows?.length ?? 0)}`}
         </button>

@@ -10,7 +10,7 @@ import { useList } from '@/components/list';
 import { Confirm, ConfirmButton, Modal } from '@/components/confirm';
 import { Field } from '@/components/form';
 import { SiteDialog, type Site } from '@/components/policies/site-dialog';
-import { AppliesTo, deptChoices, deptKey, sameDepts, useDepartments, WHOLE } from '@/components/policies/departments';
+import { AppliedDepartments, AppliesTo, deptChoices, deptKey, sameDepts, useDepartments, WHOLE } from '@/components/policies/departments';
 import { AddOrImport, ImportPane } from '@/components/import/csv-import';
 import { blockTemplate } from '@/lib/policy-templates';
 import { SiteLink } from '@/components/site-link';
@@ -100,9 +100,8 @@ export default function BlockList() {
                   : L.rows.map((g) => (
                     <tr key={g.key}>
                       <td className="mono"><SiteLink site={g.pattern} /></td>
-                      <td>{!g.departments.length ? <span className="muted">{WHOLE}</span> : g.departments.map((d, i) => (
-                        <span key={d}>{i > 0 && ', '}{d}{depts && !known.has(deptKey(d)) && <span className="small muted"> (no employees, so this blocks nobody)</span>}</span>
-                      ))}</td>
+                      <td><AppliedDepartments departments={g.departments} empty={depts ? (d) => !known.has(deptKey(d)) : undefined}
+                        emptyNote="no employees, so this blocks nobody" /></td>
                       <td className="small">{BLOCKS[g.type]}{g.type === 'url' && <div className="muted">{GAP}</div>}</td>
                       <td>{g.reason || <span className="muted">—</span>}</td>
                       <td>{g.created_by_name ?? '—'}</td>

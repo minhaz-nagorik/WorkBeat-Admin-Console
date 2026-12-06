@@ -12,7 +12,7 @@ import { Field } from '@/components/form';
 import { AddOrImport, ImportPane } from '@/components/import/csv-import';
 import { productivityTemplate } from '@/lib/policy-templates';
 import { SiteLink } from '@/components/site-link';
-import { AppliesTo, deptChoices, deptKey, sameDepts, useDepartments, WHOLE } from '@/components/policies/departments';
+import { AppliedDepartments, AppliesTo, deptChoices, deptKey, sameDepts, useDepartments, WHOLE } from '@/components/policies/departments';
 
 type Cat = 'productive' | 'neutral' | 'unproductive';
 // department null = the whole company; a department rule wins for that department's employees.
@@ -25,7 +25,6 @@ const CATS = options('category') as [Cat, string][];
 const COLOR: Record<Cat, string> = { productive: 'var(--prod)', neutral: 'var(--neu)', unproductive: 'var(--unprod)' };
 const RECALC = 'Reports were recalculated, past ones included.';
 const scope = (g: Group) => (g.departments.length ? g.departments.join(', ') : WHOLE);
-const where = (g: Group) => (g.departments.length ? ` for ${g.departments.join(', ')}` : '');
 
 function groups(rules: Rule[]): Group[] {
   const m = new Map<string, Group>();
@@ -40,8 +39,6 @@ function groups(rules: Rule[]): Group[] {
     .sort((a, b) => a.pattern.localeCompare(b.pattern) || a.departments.length - b.departments.length);
 }
 
-// The body that recreates a group with a new category, or its departments as they are.
-const ruleFor = (g: Group, category: Cat) => ({ match_type: g.match_type, pattern: g.pattern, category, ...(g.departments.length ? { departments: g.departments } : { department: null }) });
 
 export default function ProductivityRules() {
   const me = useMe();
@@ -62,14 +59,6 @@ export default function ProductivityRules() {
   const swap = (ids: string[], add: Rule[]) => rules.set((d) => d && [...add, ...d.filter((x) => !ids.includes(x.id))]);
   // 404: someone changed or deleted one of the group's rules meanwhile.
   const gone = () => { setNote({ ok: false, text: 'This rule was changed or deleted just now. The list is updated.' }); rules.reload(); };
-
-  async function change(g: Group, category: Cat) {
-    const res = await call<Rule[]>('POST', '/v1/productivity-rules/replace', { ids: g.ids, ...ruleFor(g, category) });
-    if (isPending(res)) return setNote({ ok: true, text: SENT });
-    if (res.ok) { swap(g.ids, res.data); return setNote({ ok: true, text: `${g.pattern} now counts as ${label('category', category).toLowerCase()}${where(g)}. ${RECALC}` }); }
-    if (res.status === 404) return gone();
-    setNote({ ok: false, text: res.status === 409 ? `${g.pattern} already has a ${label('category', category).toLowerCase()} rule for one of these departments. Edit that rule instead.` : message(res.status, res.err.code) });
-  }
 
   async function remove(g: Group) {
     const res = await call('POST', '/v1/productivity-rules/delete', { ids: g.ids });
@@ -116,12 +105,8 @@ export default function ProductivityRules() {
                     <tr key={g.key}>
                       <td className={g.match_type === 'domain' ? 'mono' : undefined}>{g.match_type === 'domain' ? <SiteLink site={g.pattern} /> : g.pattern}</td>
                       <td><span className="tag">{label('matchType', g.match_type)}</span></td>
-                      <td className={g.departments.length ? undefined : 'muted'}>{scope(g)}</td>
-                      <td>{canEdit ? (
-                        <select aria-label={`Category for ${g.pattern}, ${scope(g)}`} style={{ maxWidth: 180 }} value={g.category} onChange={(e) => change(g, e.target.value as Cat)}>
-                          {CATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                        </select>
-                      ) : <span className="row" style={{ gap: 6 }}><span className="dot" style={{ background: COLOR[g.category] }} aria-hidden="true" />{label('category', g.category)}</span>}</td>
+                      <td><AppliedDepartments departments={g.departments} /></td>
+                      <td><span className="row" style={{ gap: 6 }}><span className="dot" style={{ background: COLOR[g.category] }} aria-hidden="true" />{label('category', g.category)}</span></td>
                       {canEdit && <td><div className="row" style={{ gap: 6 }}><button className="btn" aria-label={`Edit rule for ${g.pattern}, ${scope(g)}`} onClick={() => setEditing(g)}>Edit</button><ConfirmButton label="Delete" question={g.departments.length
                         ? `Delete the rule for ${g.pattern} in ${g.departments.join(', ')}? ${g.departments.length === 1 ? 'This department' : 'These departments'} will follow the company rule, or neutral if there is none, in every report, past ones included.`
                         : `Delete the company rule for ${g.pattern}? It will count as neutral in every report, past ones included, except where a department has its own rule.`} onConfirm={() => remove(g)} /></div></td>}
