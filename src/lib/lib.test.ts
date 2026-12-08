@@ -35,8 +35,8 @@ test('navigation follows the role and its permissions', () => {
   const mgr = { role: 'member' as const, permissions: ['reports', 'employees.view', 'alerts.view', 'policy.view'] as Perm[] };
   const it = { role: 'member' as const, permissions: ['employees.view', 'employees.edit', 'devices.view', 'deployment'] as Perm[] };
   assert.ok(allowed(mgr, '/employees') && !allowed(mgr, '/devices') && allowed(mgr, '/approvals'));
-  assert.ok(allowed(it, '/employees') && allowed(it, '/approvals') && allowed(it, '/downloads'));
-  assert.ok(!allowed(it, '/deployment') && !allowed(admin, '/downloads'));
+  assert.ok(allowed(it, '/employees') && allowed(it, '/approvals') && allowed(it, '/deployment'));
+  assert.ok(!allowed(mgr, '/deployment') && allowed(admin, '/deployment'));
   assert.ok(!allowed(mgr, '/team') && !allowed(it, '/team') && allowed(admin, '/team'));
   assert.ok(!allowed(staff, '/overview') && allowed(staff, '/staff/companies'));
   assert.ok(allowed(staff, '/staff/admins') && !allowed(admin, '/staff/admins'));

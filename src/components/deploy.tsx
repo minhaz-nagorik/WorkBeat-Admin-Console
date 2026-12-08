@@ -25,7 +25,7 @@ export async function markStep(step: 'download_downloader' | 'copy_license_key')
 /** `refresh` set: no polling; the caller reloads it by changing the number (Overview, A5). */
 export function SetupChecklist({ refresh }: { refresh?: number } = {}) {
   const me = useMe();
-  const s = useData<{ step: string; done: boolean }[]>(me.role === 'company_admin' ? '/v1/company/setup' : null, { poll: refresh === undefined }); // Company Admin only (A14)
+  const s = useData<{ step: string; done: boolean }[]>(can(me, 'deployment') ? '/v1/company/setup' : null, { poll: refresh === undefined });
   const { reload } = s;
   useRefresh(refresh, reload);
   useEffect(() => {
@@ -81,7 +81,7 @@ export function RolloutCard({ compact, head, refresh }: { compact?: boolean; hea
   const ok = can(me, 'deployment');
   const r = useData<Rollout>(ok ? '/v1/rollout' : null, { poll: refresh === undefined });
   useRefresh(refresh, r.reload);
-  const lic = useData<{ seat_limit: number | null }>(me.role === 'company_admin' ? '/v1/license' : null); // members have no licence access (A14)
+  const lic = useData<{ seat_limit: number | null }>(ok ? '/v1/license' : null);
   if (!ok) return null;
   const d = r.data;
   const enrolled = d ? d.status.online + d.status.offline + d.status.released : 0; // uninstalled computers no longer have WorkBeat

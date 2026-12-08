@@ -5,7 +5,7 @@ const MAPS = {
   perm: {
     reports: 'Reports, activity and screenshots', 'employees.view': 'See employees', 'employees.edit': 'Change employees',
     'devices.view': 'See computers', 'devices.edit': 'Release computers', 'alerts.view': 'See alerts', 'alerts.edit': 'Resolve alerts',
-    'policy.view': 'See block list and productivity rules', 'policy.edit': 'Change block list and productivity rules', deployment: 'Install WorkBeat (downloads)',
+    'policy.view': 'See block list and productivity rules', 'policy.edit': 'Change block list and productivity rules', deployment: 'Install WorkBeat (Deployment page, licence key, uninstall token)',
   },
   companyStatus: { trial: 'Trial', active: 'Active', suspended: 'Suspended', expired: 'Expired' },
   alert: {

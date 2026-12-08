@@ -194,7 +194,7 @@ function InviteDialog({ open, roles, onClose, onSent }: { open: boolean; roles: 
     setBusy(false);
     if (isPending(r)) return onSent(email.trim(), true);
     if (r.ok) return onSent(email.trim(), false);
-    if (r.status === 409) return setErr({ email: 'This person already has an account or an open invitation.' });
+    if (r.status === 409) return setErr({ email: 'This email already uses WorkBeat, maybe at another company. Use a different email.' });
     if (r.status === 422 || r.status === 400) return setErr({ email: 'Enter a valid work email.' });
     setErr({ form: message(r.status, r.err.code) });
   }

@@ -29,7 +29,7 @@ function Devices() {
   if (f.status && !BROWSER_ONLY.includes(f.status)) api.set('status', f.status);
   for (const k of ['badge', 'os', 'employee_id'] as const) if (f[k]) api.set(k, f[k]);
   const s = useData<Device[]>(`/v1/devices${api.size ? `?${api}` : ''}`, { poll: true });
-  const lic = useData<{ seat_limit: number | null; seats_used: number }>(me.role === 'company_admin' ? '/v1/license' : null, { poll: true }); // members: no licence access (A14)
+  const lic = useData<{ seat_limit: number | null; seats_used: number }>(can(me, 'deployment') ? '/v1/license' : null, { poll: true });
 
   // Employee choices from every list seen, so picking one keeps the others in the dropdown.
   const people = useRef(new Map<string, string>());

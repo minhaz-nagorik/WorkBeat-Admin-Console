@@ -22,8 +22,7 @@ export const NAV: { group: string; items: Item[] }[] = [
     { href: '/productivity-rules', label: 'Productivity rules', icon: 'productivity', needs: ['policy.view'] },
   ] },
   { group: 'Setup', items: [
-    { href: '/deployment', label: 'Deployment', icon: 'deployment', needs: [A] },
-    { href: '/downloads', label: 'Downloads', icon: 'deployment', needs: ['deployment'] },
+    { href: '/deployment', label: 'Deployment', icon: 'deployment', needs: ['deployment'] },
     { href: '/approvals', label: 'Approvals', icon: 'admin', needs: ['any'] },
     { href: '/team', label: 'Team & roles', icon: 'team', needs: [A] },
     { href: '/company-settings', label: 'Company settings', icon: 'company', needs: [A] },
@@ -42,8 +41,7 @@ export const NAV: { group: string; items: Item[] }[] = [
 
 const EVERY_ROLE = ['/account'];
 
-// Downloads is for those who install but cannot see the Deployment page (Company Admins see Deployment).
-const shown = (me: Who, i: Item) => canAny(me, i.needs) && !(i.href === '/downloads' && me.role === 'company_admin');
+const shown = (me: Who, i: Item) => canAny(me, i.needs);
 
 export const navFor = (me: Who) =>
   NAV.map((g) => ({ ...g, items: g.items.filter((i) => shown(me, i)) })).filter((g) => g.items.length);
