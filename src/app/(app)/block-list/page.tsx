@@ -14,6 +14,7 @@ import { AppliedDepartments, AppliesTo, deptChoices, deptKey, sameDepts, useDepa
 import { AddOrImport, ImportPane } from '@/components/import/csv-import';
 import { blockTemplate } from '@/lib/policy-templates';
 import { SiteLink } from '@/components/site-link';
+import { RemovableStorageCard } from '@/components/policies/removable-storage';
 
 // department null = the whole company (department-block-rules).
 type Rule = { id: string; type: 'domain' | 'url'; pattern: string; reason: string | null; department: string | null; created_at: string; created_by_name?: string | null };
@@ -80,7 +81,7 @@ export default function BlockList() {
       <PageHead title="Block list" sub="Websites employees can't open on company computers, for the whole company or chosen departments. New rules reach every online computer within seconds."
         right={canEdit && <button className="btn pri" onClick={() => setEditing('new')}>Add rule</button>} />
       {note && <div className={`notice ${note.ok ? 'ok' : 'warn'}`} role="status">{note.text}</div>}
-      <PendingList resource={['block_rule', 'sensitive_domain']} />
+      <PendingList resource={['block_rule', 'sensitive_domain', 'removable_storage']} />
 
       <Loaded s={rules}>{(data) => (
         <div className="card stack">
@@ -122,6 +123,8 @@ export default function BlockList() {
       )}</Loaded>
 
       <PrivateSites canEdit={canEdit} />
+
+      <RemovableStorageCard canEdit={canEdit} depts={depts} />
 
       <RuleDialog rule={editing} depts={depts ?? []} onClose={() => setEditing(null)} onSaved={saved}
         onSent={() => { setEditing(null); setNote({ ok: true, text: SENT }); }} onGone={() => { setEditing(null); gone(); }} />

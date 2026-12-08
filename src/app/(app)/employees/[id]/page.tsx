@@ -15,6 +15,7 @@ import { EmployeeCalendar, EmployeeTimesheet } from '@/components/employee/calen
 import { EmployeeScreenshots } from '@/components/employee/screenshots';
 import { MonitoringSettingsTab } from '@/components/employee/settings';
 import { PausesTab } from '@/components/employee/pauses';
+import { UsbTab } from '@/components/employee/usb';
 import { AlertTable, type Alert } from '@/components/reports/kit';
 
 type Device = { id: string; hostname: string; os: string; status: string; last_heartbeat_at: string | null };
@@ -31,6 +32,7 @@ const TABS: { k: string; l: string; need: Need; C: (p: TabProps) => React.ReactN
   { k: 'screenshots', l: 'Screenshots', need: 'reports', C: EmployeeScreenshots },
   { k: 'settings', l: 'What is collected', need: 'employees.view', C: MonitoringSettingsTab },
   { k: 'pauses', l: 'Pause monitoring', need: 'employees.view', C: PausesTab },
+  { k: 'usb', l: 'USB devices', need: 'devices.view', C: UsbTab },
 ];
 const PRES: Record<string, string> = { active: 'p-ok', idle: 'p-warn', paused: 'p-info' };
 const DEV: Record<string, string> = { online: 'p-ok', offline: 'p-warn' };

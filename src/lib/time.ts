@@ -47,3 +47,10 @@ export function startOfToday(tz: string, now = new Date()): string {
   const offset = wall - Math.floor(now.getTime() / 1000) * 1000;
   return new Date(Date.UTC(+p.year, +p.month - 1, +p.day) - offset).toISOString();
 }
+
+/** Start of company day `k` (YYYY-MM-DD) as an ISO instant. */
+export function startOfDay(k: string, tz: string): string {
+  let d = new Date(`${k}T12:00:00Z`);
+  if (dayKey(d, tz) !== k) d = new Date(d.getTime() - 12 * 36e5); // zones 12 hours or more ahead of UTC
+  return startOfToday(tz, d);
+}

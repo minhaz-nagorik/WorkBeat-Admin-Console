@@ -56,7 +56,7 @@ function Devices() {
       <PageHead title="Devices" sub={<>
         {lic.data ? `${lic.data.seats_used} of ${lic.data.seat_limit ?? 'unlimited'} seats used. ` : ''}
         Releasing a device frees its seat at once and leaves WorkBeat on the computer, switched off. The WorkBeat Uninstaller removes WorkBeat and frees the seat too; the device then shows as Uninstalled. If WorkBeat was deleted some other way, release the computer. To give a computer to someone else, release it, then run WorkBeat Setup for the new person.
-      </>} />
+      </>} right={<Link className="btn" href="/devices/usb">USB devices</Link>} />
       <PendingList resource="device" />
       <Loaded s={s}>{() => (
         <div className="card stack">

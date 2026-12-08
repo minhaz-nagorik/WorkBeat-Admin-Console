@@ -12,7 +12,7 @@ const MAPS = {
     hosts_modified: 'Website blocking changed', offline: 'Computer offline', process_restart: 'WorkBeat was closed',
     permission_revoked: 'Permission turned off', clock_tampered: 'Time changed',
     config_changed: 'WorkBeat settings edited', duplicate_device_id: 'Possible duplicate computer',
-    synthetic_input: 'Activity from software, not a person',
+    synthetic_input: 'Activity from software, not a person', phone_file_access: 'Phone connected while storage is blocked',
   },
   // config_changed alerts by detail.reason (A23; the agents send many kinds as one type). Uninstall wording: A22
   configReason: {
@@ -32,6 +32,10 @@ const MAPS = {
   deviceStatus: { online: 'Online', offline: 'Offline', released: 'Released', uninstalled: 'Uninstalled' },
   badge: { outdated: 'Outdated', permission_pending: 'Permission pending', browser_access_pending: 'Browser access pending', paused: 'Paused', open_alert: 'Open alert' },
   os: { macos: 'macOS', windows: 'Windows' },
+  // control-usb-devices
+  usbKind: { storage: 'Storage', phone: 'Phone or tablet', input: 'Keyboard or mouse', hub: 'Hub', audio_video: 'Audio or video', network: 'Network adapter', other: 'Other' },
+  usbBus: { usb: 'USB', other: 'Not on USB' },
+  storageChoice: { follow: 'Follow company or department', block: 'Block', allow: 'Allow' },
   // employees
   presence: { active: 'Active', idle: 'Idle', offline: 'Offline', paused: 'Monitoring paused', no_device: 'No device' },
   pauseReason: { annual_leave: 'Annual leave', sick_leave: 'Sick leave', personal: 'Personal time', offsite_training: 'Off-site or training', other: 'Other' },

@@ -29,6 +29,7 @@ const HELP: Record<string, string> = {
   permission_revoked: 'A Mac permission WorkBeat needs (screen recording, accessibility or input monitoring) was turned off.',
   duplicate_device_id: 'Two installs reported the same computer. One may be a copied or restored computer.',
   synthetic_input: 'A program, not a person, moved the mouse or typed, such as a mouse jiggler or a script. That time is not counted as activity. Remote support can raise it too.',
+  phone_file_access: 'A phone was connected while USB storage blocking is on. File sharing could not be blocked, so files may have been copied. An iPhone that was only charging raises it too.',
 };
 // config_changed by detail.reason (A23; uninstall wording A22); an unknown or missing reason keeps HELP.config_changed.
 const REASON_HELP: Record<string, string> = {
@@ -46,10 +47,21 @@ const REASON_HELP: Record<string, string> = {
   sip_disabled: 'System Integrity Protection is off on this Mac.',
 };
 
+// phone_file_access (B48): the phone's name, then whether its file sharing was stopped.
+function phoneText(d: Alert['detail']) {
+  const name = typeof d.name === 'string' && d.name ? `${d.name}. ` : '';
+  if (d.blocked !== true) return `${name}${HELP.phone_file_access}`;
+  // An iPhone: only photo import is held; Finder file sharing goes through Apple's own service.
+  return typeof d.manufacturer === 'string' && d.manufacturer.startsWith('Apple')
+    ? `${name}Photo import was blocked. Finder file sharing cannot be blocked on a Mac, so files may have been copied.`
+    : `${name}File sharing was blocked.`;
+}
+
 function describe(a: Alert, tz: string) {
   const last = a.detail.last_heartbeat_at;
   const base = a.event_type === 'offline' && typeof last === 'string' ? `Not connected since ${when(last, tz)}.`
     : a.event_type === 'synthetic_input' ? describeSynthetic(a.detail, tz)
+    : a.event_type === 'phone_file_access' ? phoneText(a.detail)
     : a.event_type === 'clock_tampered' && clockGap(a.detail.offset_seconds) ? `${clockGap(a.detail.offset_seconds)}. ${HELP.clock_tampered}`
     : REASON_HELP[alertReason(a) ?? ''] ?? HELP[a.event_type] ?? 'Something unusual happened on this computer.';
   return a.repeat_count > 1 ? `${base} Happened ${a.repeat_count} times.` : base;
