@@ -1,17 +1,17 @@
 ## Purpose
 
-Blocking removable storage on company computers for the whole company, for departments and for one person, where
-the most specific setting wins.
+Blocking removable storage on company computers for the whole company, and letting departments and people use dev
+devices, where the most specific dev devices setting wins.
 
 ## ADDED Requirements
 
 ### Requirement: Removable storage card on the Block list
 <!-- source: A32 · backend `control-usb-devices` -->
-The Block list SHALL show a "Removable storage" card from `GET /v1/policy/removable-storage`: a switch for `company` and one row per entry in `departments` with Block or Allow. A department MUST be added only from the departments employees have, matched ignoring case and spaces. One Save MUST send `PUT /v1/policy/removable-storage` with `company` and the full `departments` list.
+The Block list SHALL show a "Removable storage" card from `GET /v1/policy/removable-storage`: a switch for `company` and one row per entry in `departments`. The card MUST NOT offer a storage choice per department; each department sent MUST carry `block` null. A department MUST be added only from the departments employees have, matched ignoring case and spaces. One Save MUST send `PUT /v1/policy/removable-storage` with `company` and the full `departments` list.
 
-#### Scenario: Allow Design
-- **WHEN** the admin adds Design, chooses Allow and saves
-- **THEN** the page sends `{company: true, departments: [{department: "Design", block: false}]}` and says it saved
+#### Scenario: An old department override is cleared
+- **WHEN** the stored policy has Design with `block` false and no dev devices, and the admin saves
+- **THEN** the page sends `{company: true, departments: []}` with no question, and Design blocks USB drives again
 
 ### Requirement: Who may change removable storage blocking
 <!-- source: A14 · A12 · backend `control-usb-devices` · backend `role-access` -->
@@ -33,14 +33,22 @@ A save that turns the company switch off or moves a department from blocked to a
 - **WHEN** the admin turns the company switch off and presses Save
 - **THEN** the card asks to stop blocking for the whole company and sends `PUT` only after Save in that question
 
-### Requirement: A person's removable storage setting
-<!-- source: A32 · A7 · backend `control-usb-devices` · backend `monitoring-settings` -->
-What is collected SHALL show Removable storage with Follow company or department, Block or Allow, sent as `block_removable_storage` null, true or false in the monitoring settings `PUT`, and say in words whether storage is blocked now from `block_removable_storage_effective`. Allow while blocked, or Follow after Block, MUST be confirmed first. Without `employees.edit` it is read-only.
+### Requirement: No personal removable storage setting
+<!-- source: A32 · A7 · backend `control-usb-devices` · backend `monitoring-settings` · owner 8 Dec 2026 -->
+What is collected SHALL NOT offer a removable storage choice. Its monitoring settings `PUT` MUST send `block_removable_storage` null, clearing any old personal setting. A save that would clear a personal Block while the company allows storage MUST be confirmed first.
 
-#### Scenario: Allowing one person
-- **WHEN** storage is blocked for an employee and the admin chooses Allow and saves
-- **THEN** the tab asks first, then sends `block_removable_storage: false`
+#### Scenario: An old personal Allow is cleared
+- **WHEN** an employee has `block_removable_storage` false, the company blocks, and the admin saves the tab
+- **THEN** the tab sends `block_removable_storage: null` without asking and the person is blocked again
 
-#### Scenario: Following the company
-- **WHEN** an employee's setting is null and the company blocks
-- **THEN** the tab shows Follow company or department and "Blocked on their computers now"
+### Requirement: Can use dev devices per department and person
+<!-- source: A32 · backend B49 · owner 8 Dec 2026 -->
+The Removable storage card SHALL list departments in a table with Department and "Can use dev devices" (a Yes/No switch) columns, sent as `allow_dev_devices` true; a department switched to No is left out of the save. The employee's What is collected tab MUST offer Follow department, Yes and No for `allow_dev_devices` and show `allow_dev_devices_effective`.
+
+#### Scenario: The Dev team may use dev devices
+- **WHEN** an admin adds Dev, which starts at Yes, and saves
+- **THEN** the console puts `{ department: "Dev", block: null, allow_dev_devices: true }`
+
+#### Scenario: One developer is excluded
+- **WHEN** an admin sets a Dev employee's "Can use dev devices" to No
+- **THEN** the console puts `allow_dev_devices` false and the tab reads "No now"

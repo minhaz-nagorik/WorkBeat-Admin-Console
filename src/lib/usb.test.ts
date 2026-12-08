@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  connectedNote, employeeLoosens, fromChoice, removedNote, storageLoosened, toChoice, usbId, usbKeyFromPath, usbKeyHasSerial,
+  connectedNote, employeeLoosens, removedNote, storageLoosened, usbId, usbKeyFromPath, usbKeyHasSerial,
   usbKeyPath, usbLength, usbQuery, usbSeconds,
 } from './usb.ts';
 import { startOfDay } from './time.ts';
@@ -67,8 +67,6 @@ test('blocking: what a save would stop blocking is confirmed first', () => {
   assert.deepEqual(storageLoosened(old, { company: true, departments: [{ department: ' sales ', block: false }] }), { company: false, departments: ['Sales'] });
   assert.deepEqual(storageLoosened({ company: false, departments: [] }, { company: true, departments: [] }), { company: false, departments: [] });
   // employee: follow / block / allow
-  assert.deepEqual([toChoice(null), toChoice(true), toChoice(false)], ['follow', 'block', 'allow']);
-  assert.deepEqual([fromChoice('follow'), fromChoice('block'), fromChoice('allow')], [null, true, false]);
   assert.ok(employeeLoosens(null, true, false));
   assert.ok(employeeLoosens(true, true, null));
   assert.ok(!employeeLoosens(null, false, false)); // already allowed

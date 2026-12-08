@@ -72,7 +72,8 @@ export function usbLength(c: Times & Pick<UsbConnection, 'connected_at' | 'durat
   return connectedNote(c) || removedNote(c) ? `About ${hm(s)}` : hm(s);
 }
 
-export type StoragePolicy = { company: boolean; departments: { department: string; block: boolean }[] };
+/** A department sets storage (`block`), "can use dev devices" (B49), or both; null follows the company / no. */
+export type StoragePolicy = { company: boolean; departments: { department: string; block: boolean | null; allow_dev_devices?: boolean | null }[] };
 const dkey = (d: string) => d.trim().toLowerCase();
 
 /**
@@ -85,10 +86,10 @@ export function storageLoosened(old: StoragePolicy, next: StoragePolicy): { comp
   return { company: old.company && !next.company, departments: [...names.values()].filter((d) => eff(old, d) && !eff(next, d)) };
 }
 
-/** The employee's `block_removable_storage` as the three choices on screen, and back. */
-export type StorageChoice = 'follow' | 'block' | 'allow';
-export const toChoice = (v: boolean | null | undefined): StorageChoice => (v == null ? 'follow' : v ? 'block' : 'allow');
-export const fromChoice = (c: StorageChoice): boolean | null => (c === 'follow' ? null : c === 'block');
+/** `allow_dev_devices` (B49) as three choices on screen, and back. */
+export type DevChoice = 'follow' | 'yes' | 'no';
+export const toDev = (v: boolean | null | undefined): DevChoice => (v == null ? 'follow' : v ? 'yes' : 'no');
+export const fromDev = (c: DevChoice): boolean | null => (c === 'follow' ? null : c === 'yes');
 
 /**
  * True when saving `next` may stop blocking this person's removable storage, so the console says so first:

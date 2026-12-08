@@ -7,13 +7,14 @@ import { call, message } from '@/lib/client';
 import { useData, Loaded } from '@/lib/use-data';
 import { label, options } from '@/lib/labels';
 import { Confirm } from '@/components/confirm';
-import { employeeLoosens, fromChoice, toChoice, type StorageChoice } from '@/lib/usb';
+import { employeeLoosens, fromDev, toDev, type DevChoice } from '@/lib/usb';
 import type { TabProps } from './tabs';
 
 type Settings = { activity: boolean; app_usage: boolean; window_titles: boolean; website_visits: boolean; screenshot_interval_seconds: number;
   screenshot_tier?: string; // the company's plan, on GET only (B29)
   // control-usb-devices: null follows the department or company; effective is what the computers get.
-  block_removable_storage?: boolean | null; block_removable_storage_effective?: boolean };
+  block_removable_storage?: boolean | null; block_removable_storage_effective?: boolean;
+  allow_dev_devices?: boolean | null; allow_dev_devices_effective?: boolean }; // B49: null follows the department
 type Switch = 'activity' | 'app_usage' | 'window_titles' | 'website_visits';
 const SWITCHES: [Switch, string, string][] = [
   ['activity', 'Activity', 'Whether the keyboard or mouse was used. What is typed is never recorded.'],
@@ -41,7 +42,8 @@ export function MonitoringSettingsTab({ employeeId }: TabProps) {
   // Older API without the storage field: leave it out of the form and the body.
   const storage = s.data != null && 'block_removable_storage' in s.data;
   const loosens = !!f && !!s.data && storage
-    && employeeLoosens(s.data.block_removable_storage ?? null, !!s.data.block_removable_storage_effective, f.block_removable_storage ?? null);
+    // No personal storage setting any more: every save clears an old one, so only the company switch decides.
+    && employeeLoosens(s.data.block_removable_storage ?? null, !!s.data.block_removable_storage_effective, null);
 
   function save(e: React.FormEvent) {
     e.preventDefault();
@@ -53,7 +55,7 @@ export function MonitoringSettingsTab({ employeeId }: TabProps) {
     const old = s.data;
     setAsk(false); setBusy(true); setNote(null); setIvErr(null);
     const body = { activity: f.activity, app_usage: f.app_usage, window_titles: f.window_titles, website_visits: f.website_visits,
-      screenshot_interval_seconds: f.screenshot_interval_seconds, ...(storage ? { block_removable_storage: f.block_removable_storage ?? null } : {}) };
+      screenshot_interval_seconds: f.screenshot_interval_seconds, ...(storage ? { block_removable_storage: null, allow_dev_devices: f.allow_dev_devices ?? null } : {}) };
     const r = await call<Settings>('PUT', `/v1/employees/${employeeId}/monitoring-settings`, body);
     setBusy(false);
     if (isPending(r)) { setF(s.data); return setNote({ ok: true, text: SENT }); }
@@ -112,15 +114,15 @@ export function MonitoringSettingsTab({ employeeId }: TabProps) {
           </div>
           {storage && (
             <div className="setrow">
-              <div><label htmlFor="ms-usb"><b>Removable storage</b></label>
-                <div className="small muted">Whether USB drives and other removable storage can be used on this person’s computers. USB devices are reported either way.</div>
-                <div className="small" id="ms-usb-now">{s.data!.block_removable_storage_effective ? 'Blocked on their computers now' : 'Allowed on their computers now'}
-                  {s.data!.block_removable_storage == null && ', as the company or department setting says'}.</div></div>
+              <div><label htmlFor="ms-dev"><b>Can use dev devices</b></label>
+                <div className="small muted">For people who run apps on iPhones and iPads with Xcode: their Macs do not block iPhone file sharing in Finder.</div>
+                <div className="small" id="ms-dev-now">{s.data!.allow_dev_devices_effective ? 'Yes now' : 'No now'}
+                  {s.data!.allow_dev_devices == null && ', as the department setting says'}.</div></div>
               <div className="setctl">
-                {!edit ? <span id="ms-usb">{label('storageChoice', toChoice(f.block_removable_storage))}</span> : (
-                  <select id="ms-usb" style={{ width: 200 }} aria-describedby="ms-usb-now" value={toChoice(f.block_removable_storage)}
-                    onChange={(e) => setF({ ...f, block_removable_storage: fromChoice(e.target.value as StorageChoice) })}>
-                    {options('storageChoice').map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                {!edit ? <span id="ms-dev">{label('devChoice', toDev(f.allow_dev_devices))}</span> : (
+                  <select id="ms-dev" style={{ width: 200 }} aria-describedby="ms-dev-now" value={toDev(f.allow_dev_devices)}
+                    onChange={(e) => setF({ ...f, allow_dev_devices: fromDev(e.target.value as DevChoice) })}>
+                    {options('devChoice').map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   </select>
                 )}
               </div>
@@ -129,9 +131,7 @@ export function MonitoringSettingsTab({ employeeId }: TabProps) {
         </div>
         {edit && (ask ? (
           <Confirm action="Save" onCancel={() => setAsk(false)} onConfirm={put}
-            question={f.block_removable_storage === false
-              ? 'Allow removable storage for this person? USB drives will work on their computers once they update.'
-              : 'Follow the company or department setting? If that setting allows removable storage, USB drives will work on their computers once they update.'} />
+            question="This clears this person’s own removable storage block. The company setting allows removable storage, so USB drives will work on their computers once they update." />
         ) : <div className="row"><button className="btn pri" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div>)}
       </form>
     )}</Loaded>

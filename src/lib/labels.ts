@@ -35,7 +35,7 @@ const MAPS = {
   // control-usb-devices
   usbKind: { storage: 'Storage', phone: 'Phone or tablet', input: 'Keyboard or mouse', hub: 'Hub', audio_video: 'Audio or video', network: 'Network adapter', other: 'Other' },
   usbBus: { usb: 'USB', other: 'Not on USB' },
-  storageChoice: { follow: 'Follow company or department', block: 'Block', allow: 'Allow' },
+  devChoice: { follow: 'Follow department', yes: 'Yes', no: 'No' },
   // employees
   presence: { active: 'Active', idle: 'Idle', offline: 'Offline', paused: 'Monitoring paused', no_device: 'No device' },
   pauseReason: { annual_leave: 'Annual leave', sick_leave: 'Sick leave', personal: 'Personal time', offsite_training: 'Off-site or training', other: 'Other' },
