@@ -6,6 +6,7 @@ import { Modal } from '@/components/confirm';
 import { CompanyPauses } from '@/components/company-pause';
 import Link from 'next/link';
 import { useData, Loaded, PageHead } from '@/lib/use-data';
+import { AppliedDepartments, deptChoices, deptKey } from '@/components/policies/departments';
 import { useMe } from '@/lib/me';
 import { label, options } from '@/lib/labels';
 import { initials } from '@/lib/format';
@@ -32,10 +33,10 @@ export default function Employees() {
   useEffect(() => { if (edit && new URLSearchParams(window.location.search).has('company_pause')) setPausing(true); }, [edit]);
 
   const all = s.data ?? [];
-  const depts = [...new Set(all.map((e) => e.department).filter((d): d is string => !!d))].sort();
-  const byDept = all.filter((e) => !dept || e.department === dept);
+  const depts = deptChoices(all.flatMap((e) => e.departments));
+  const byDept = all.filter((e) => !dept || e.departments.some((d) => deptKey(d) === deptKey(dept)));
   const rows = byDept.filter((e) => !status || e.presence === status);
-  const L = useList(rows, (e) => [e.name, e.email, e.department, ...e.devices.map((d) => d.hostname)].join(' '));
+  const L = useList(rows, (e) => [e.name, e.email, ...e.departments, ...e.devices.map((d) => d.hostname)].join(' '));
   const mgrName = (id: string | null) => managers.find((m) => m.id === id)?.name;
   const cols = 4 + (admin ? 1 : 0) + (edit ? 1 : 0) + (deleting ? 1 : 0);
   const chosen = all.filter((e) => picked.has(e.id)); // a poll or delete drops the gone ones
@@ -99,7 +100,7 @@ export default function Employees() {
                       {deleting && <td><input type="checkbox" checked={picked.has(e.id)} aria-label={`Select ${e.name}`} onChange={(ev) => pick([e.id], ev.target.checked)} /></td>}
                       <td><div className="who"><span className="av" aria-hidden="true">{initials(e.name)}</span>
                         <div><Link href={`/employees/${e.id}`}>{e.name}</Link><div className="small muted">{e.email}</div></div></div></td>
-                      <td>{e.department ?? <span className="muted">None</span>}</td>
+                      <td><AppliedDepartments departments={e.departments} person={e.name} /></td>
                       {admin && <td>{mgrName(e.manager_user_id) ?? <span className="muted">None</span>}</td>}
                       <td className="mono">{e.devices.map((d) => d.hostname).join(', ') || <span className="muted">None</span>}</td>
                       <td><span className={`pill ${PILL[e.presence] ?? ''}`}>{label('presence', e.presence)}</span></td>

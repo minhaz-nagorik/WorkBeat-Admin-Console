@@ -4,16 +4,15 @@
 // them ignoring case and surrounding spaces, and so does this.
 import { useEffect, useId, useRef, useState } from 'react';
 import { useData } from '@/lib/use-data';
+import { Combo } from '@/components/form';
 
 export const WHOLE = 'Whole company';
 export const deptKey = (d: string | null) => (d ?? '').trim().toLowerCase();
 
 /** Departments employees have, one per key (first spelling wins), sorted; null until loaded or when not allowed. */
 export function useDepartments(enabled: boolean): string[] | null {
-  const emps = useData<{ department: string | null }[]>(enabled ? '/v1/employees' : null);
-  if (!emps.data) return null;
-  return [...new Map(emps.data.filter((e) => e.department?.trim()).map((e) => [deptKey(e.department), e.department!.trim()] as const)).values()]
-    .sort((a, b) => a.localeCompare(b));
+  const emps = useData<{ departments: string[] }[]>(enabled ? '/v1/employees' : null);
+  return emps.data ? deptChoices(emps.data.flatMap((e) => e.departments).map((d) => d.trim()).filter(Boolean)) : null;
 }
 
 /** The departments to offer: those employees have, plus `own` (a rule's departments stay selectable when nobody has them now). */
@@ -79,6 +78,41 @@ export function AppliesTo({ name, some, onSome, picked, onPicked, choices, hint 
   );
 }
 
+/** An employee's departments (several-departments): chosen ones as chips, plus a box to pick or type another. */
+export function DepartmentsField({ id, value, onChange, options }: {
+  id: string; value: string[]; onChange: (v: string[]) => void; options: string[];
+}) {
+  const [draft, setDraft] = useState('');
+  const [round, setRound] = useState(0); // a new combo after each add: its list closes and its search clears
+  const has = (d: string) => value.some((x) => deptKey(x) === deptKey(d));
+  const add = (d: string, refocus = true) => {
+    if (!d.trim()) return;
+    if (!has(d)) onChange([...value, d.trim()]);
+    setDraft(''); setRound((r) => r + 1);
+    if (refocus) requestAnimationFrame(() => document.getElementById(id)?.focus());
+  };
+  return (
+    <div className="stack" style={{ gap: 6 }}
+      // Enter adds what was typed, unless an option is highlighted (the combo then picks it); never submits the form.
+      onKeyDownCapture={(e) => {
+        if (e.key === 'Enter' && draft.trim() && !(e.target as HTMLElement).getAttribute('aria-activedescendant')) { e.preventDefault(); e.stopPropagation(); add(draft); }
+      }}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) add(draft, false); }}>
+      <Combo key={round} id={id} label="Departments (optional)" maxLength={200} free placeholder="Pick or type, then press Enter"
+        options={options.filter((d) => !has(d))} value={draft} onChange={(v) => (options.includes(v) ? add(v) : setDraft(v))} />
+      {value.length > 0 && (
+        <div className="dept-chosen" aria-label="Chosen departments" style={{ borderTop: 0, paddingTop: 0 }}>
+          {value.map((d) => (
+            <span key={d} className="dept-chip">{d}
+              <button type="button" aria-label={`Remove ${d}`} onClick={() => onChange(value.filter((x) => x !== d))}>×</button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Same set of departments, ignoring case, order and surrounding spaces. */
 export const sameDepts = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.some((y) => deptKey(x) === deptKey(y)));
 
@@ -86,10 +120,12 @@ export const sameDepts = (a: string[], b: string[]) => a.length === b.length && 
  * A rule's Applies to in a list (rule-departments-dropdown): "Whole company", or a pill with the number of departments
  * that opens a panel of their names. `empty` marks a name with no employees now; the pill then says how many have none.
  * The panel is fixed to the window, since the table scrolls sideways and would clip it; it closes on Esc, a click
- * outside, scrolling or resizing.
+ * outside, scrolling the page (not the panel) or resizing.
  */
-export function AppliedDepartments({ departments, empty, emptyNote }: {
+export function AppliedDepartments({ departments, empty, emptyNote, person }: {
   departments: string[]; empty?: (d: string) => boolean; emptyNote?: string;
+  /** An employee's departments (several-departments): "Design + 10 others", the panel lists them all. */
+  person?: string;
 }) {
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -98,23 +134,25 @@ export function AppliedDepartments({ departments, empty, emptyNote }: {
   useEffect(() => {
     if (!at) return;
     const close = () => setAt(null);
+    const scrolled = (e: Event) => { if (!panel.current?.contains(e.target as Node)) close(); }; // the list itself may scroll
     const outside = (e: PointerEvent) => {
       if (!panel.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) close();
     };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { close(); button.current?.focus(); } };
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', key);
-    window.addEventListener('scroll', close, true);
+    window.addEventListener('scroll', scrolled, true);
     window.addEventListener('resize', close);
     return () => {
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('keydown', key);
-      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('scroll', scrolled, true);
       window.removeEventListener('resize', close);
     };
   }, [at]);
 
-  if (!departments.length) return <span className="muted">{WHOLE}</span>;
+  if (!departments.length) return <span className="muted">{person ? 'None' : WHOLE}</span>;
+  if (person && departments.length <= 2) return <>{departments.join(', ')}</>;
   const none = empty ? departments.filter(empty).length : 0;
   const count = `${departments.length} ${departments.length === 1 ? 'department' : 'departments'}`;
   const toggle = () => {
@@ -126,14 +164,14 @@ export function AppliedDepartments({ departments, empty, emptyNote }: {
   return (
     <>
       <button ref={button} type="button" className="depts-pill" aria-expanded={!!at} aria-controls={id} onClick={toggle}>
-        {count}
+        {person ? `${departments[0]} + ${departments.length - 1} others` : count}
         {none > 0 && <span className="depts-warn">{none} with no employees</span>}
         <span aria-hidden="true" className="depts-caret">▾</span>
       </button>
       {at && (
-        <div ref={panel} id={id} className="depts-panel" role="region" aria-label={`Departments this rule applies to`}
+        <div ref={panel} id={id} className="depts-panel" role="region" aria-label={person ? `${person}'s departments` : 'Departments this rule applies to'}
           style={{ top: at.top, left: at.left }}>
-          <div className="depts-head">Applies to {count}</div>
+          <div className="depts-head">{person ? `${person} is in ${count}` : `Applies to ${count}`}</div>
           <ul>
             {[...departments].sort((a, b) => a.localeCompare(b)).map((d) => (
               <li key={d}>

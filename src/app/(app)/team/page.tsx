@@ -11,7 +11,7 @@ import { initials } from '@/lib/format';
 
 type User = { id: string; name: string; email: string; role: Role; role_id: string | null; role_name: string | null; team_only: boolean | null; created_at: string };
 type Invite = { id: string; email: string; role: Role; role_id: string | null; role_name: string | null; created_at: string; expires_at: string };
-type Employee = { id: string; name: string; department: string | null; manager_user_id: string | null };
+type Employee = { id: string; name: string; departments: string[]; manager_user_id: string | null };
 type Row = { kind: 'user'; u: User } | { kind: 'invite'; i: Invite };
 
 // One value per choice: 'company_admin' or a custom role's id (backend 0013).
@@ -233,7 +233,7 @@ function ManagerTeams({ managers, emps, onChange, say }: {
 }) {
   const [mgr, setMgr] = useState(managers[0]?.id ?? '');
   const [busy, setBusy] = useState<string | null>(null);
-  const L = useList(emps, (e) => `${e.name} ${e.department ?? ''}`, [24, 48, 96]);
+  const L = useList(emps, (e) => `${e.name} ${e.departments.join(' ')}`, [24, 48, 96]);
   const current = managers.some((m) => m.id === mgr) ? mgr : managers[0]?.id ?? '';
   const nameOf = (id: string | null) => managers.find((m) => m.id === id)?.name;
 
@@ -269,7 +269,7 @@ function ManagerTeams({ managers, emps, onChange, say }: {
                 return (
                   <label key={e.id} className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
                     <input type="checkbox" checked={e.manager_user_id === current} disabled={busy === e.id} onChange={(ev) => tick(e, ev.target.checked)} />
-                    <span>{e.name} <span className="small muted">{[e.department, other && `on ${other}'s team`].filter(Boolean).join(' · ')}</span></span>
+                    <span>{e.name} <span className="small muted">{[e.departments.join(', '), other && `on ${other}'s team`].filter(Boolean).join(' · ')}</span></span>
                   </label>
                 );
               })}

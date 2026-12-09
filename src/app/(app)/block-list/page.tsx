@@ -183,7 +183,7 @@ function RuleDialog({ rule, depts, onClose, onSaved, onSent, onGone }: {
           hint={type === 'domain' ? 'Blocks the whole website and its subdomains, like m.facebook.com, in every browser and app.' : undefined}
           value={pattern} error={err.pattern} onChange={(e) => setPattern(e.target.value)} />
         <AppliesTo name="bl-scope" some={some} onSome={setSome} picked={picked} onPicked={setPicked} choices={choices}
-          hint="Employees in the chosen departments can't open it. Everyone else still can." />
+          hint="Employees in the chosen departments can't open it. Everyone else still can. Someone in several departments is blocked only if all of them are chosen." />
         <Field id="bl-why" type="text" label="Reason (employees see this)" maxLength={120} placeholder="Not allowed on company computers"
           value={reason} onChange={(e) => setReason(e.target.value)} />
         <p className="small muted">{SYNC}</p>

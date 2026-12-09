@@ -20,7 +20,7 @@ import { AlertTable, type Alert } from '@/components/reports/kit';
 
 type Device = { id: string; hostname: string; os: string; status: string; last_heartbeat_at: string | null };
 type Employee = {
-  id: string; name: string; email: string; department: string | null;
+  id: string; name: string; email: string; departments: string[];
   presence?: string; devices?: Device[];
 };
 
@@ -63,7 +63,7 @@ export default function EmployeePage() {
             <span className="av" aria-hidden="true" style={{ width: 40, height: 40, fontSize: 14 }}>{initials(e.name)}</span>{e.name}
             {e.presence && <span className={`pill ${PRES[e.presence] ?? ''}`}>{label('presence', e.presence)}</span>}
           </h1>
-          <p>{[e.department, e.email].filter(Boolean).join(' · ') || 'No department or email'}</p>
+          <p>{[e.departments.join(', '), e.email].filter(Boolean).join(' · ') || 'No department or email'}</p>
         </div>
       </div>
 

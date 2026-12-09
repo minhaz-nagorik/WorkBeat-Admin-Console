@@ -3,13 +3,14 @@ import { isPending } from '@/components/pending';
 import { useEffect, useRef, useState } from 'react';
 import { call, message } from '@/lib/client';
 import { downloadTemplate } from '@/lib/employee-template';
-import { Combo, Field } from '@/components/form';
+import { Field } from '@/components/form';
 import { Modal } from '@/components/confirm';
 import { AddOrImport, ImportPane } from '@/components/import/csv-import';
+import { DepartmentsField } from '@/components/policies/departments';
 
 export type Presence = 'active' | 'idle' | 'offline' | 'paused' | 'no_device';
 export type Employee = {
-  id: string; name: string; email: string; department: string | null; manager_user_id: string | null;
+  id: string; name: string; email: string; departments: string[]; manager_user_id: string | null;
   presence: Presence;
   /** Unreleased devices only. */
   devices: { id: string; hostname: string; status: string }[];
@@ -21,14 +22,14 @@ export function EmployeeDialog({ open, emp, managers, departments, onClose, onSa
   open: boolean; emp?: Employee | null; managers: Manager[]; departments: string[];
   onClose: () => void; onSaved: (e: Employee, added: boolean) => void; onSent: () => void;
 }) {
-  const [f, setF] = useState({ name: '', email: '', department: '', manager_user_id: '' });
+  const [f, setF] = useState({ name: '', email: '', departments: [] as string[], manager_user_id: '' });
   const [err, setErr] = useState<{ name?: string; email?: string; manager?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
   const [csv, setCsv] = useState(false); // adding: one employee, or a CSV file on the import page
   useEffect(() => {
     if (!open) return;
     setCsv(false);
-    setF({ name: emp?.name ?? '', email: emp?.email ?? '', department: emp?.department ?? '', manager_user_id: emp?.manager_user_id ?? '' });
+    setF({ name: emp?.name ?? '', email: emp?.email ?? '', departments: emp?.departments ?? [], manager_user_id: emp?.manager_user_id ?? '' });
     setErr({});
   }, [open, emp]);
 
@@ -37,7 +38,7 @@ export function EmployeeDialog({ open, emp, managers, departments, onClose, onSa
     if (!f.name.trim()) return setErr({ name: 'Enter a name.' });
     if (!f.email.trim()) return setErr({ email: 'Enter their work email.' });
     setBusy(true); setErr({});
-    const body = { name: f.name.trim(), email: f.email.trim(), department: f.department.trim() || null, manager_user_id: f.manager_user_id || null };
+    const body = { name: f.name.trim(), email: f.email.trim(), departments: f.departments, manager_user_id: f.manager_user_id || null };
     const r = emp ? await call<Employee>('PATCH', `/v1/employees/${emp.id}`, body) : await call<Employee>('POST', '/v1/employees', body);
     setBusy(false);
     if (isPending(r)) return onSent();
@@ -54,7 +55,7 @@ export function EmployeeDialog({ open, emp, managers, departments, onClose, onSa
     <Modal title={emp ? `Edit ${emp.name}` : 'Add employees'} open={open} onClose={onClose}>
       {!emp && <AddOrImport csv={csv} onPick={setCsv} one="One employee" />}
       {csv ? (
-        <ImportPane text="Add many employees at once from a CSV file with the columns name, email, department and manager email."
+        <ImportPane text="Add many employees at once from a CSV file with the columns name, email, department and manager email. List several departments separated by commas."
           template={downloadTemplate} href="/employees/import" onClose={onClose} />
       ) : (
       <form method="post" className="stack" onSubmit={submit} noValidate>
@@ -62,7 +63,7 @@ export function EmployeeDialog({ open, emp, managers, departments, onClose, onSa
         <Field id="emp-email" label="Work email" type="email" required maxLength={254} value={f.email} error={err.email}
           hint="IT picks this person in WorkBeat Setup, or passes this email to a scripted install." onChange={(e) => setF({ ...f, email: e.target.value })} />
         <div className="grid g2">
-          <Combo id="emp-dept" label="Department (optional)" maxLength={200} free options={departments} value={f.department} onChange={(v) => setF({ ...f, department: v })} />
+          <DepartmentsField id="emp-dept" options={departments} value={f.departments} onChange={(v) => setF({ ...f, departments: v })} />
           <div className="field">
             <label htmlFor="emp-mgr">Manager</label>
             <select id="emp-mgr" value={f.manager_user_id} aria-invalid={!!err.manager} aria-describedby={err.manager ? 'emp-mgr-err' : undefined}

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useMe } from '@/lib/me';
 import { Loaded, PageHead, useData, useRefresh } from '@/lib/use-data';
+import { useDepartments } from '@/components/policies/departments';
 import { hm } from '@/lib/format';
 import { RolloutCard } from '@/components/deploy';
 import { GuideVideo } from '@/components/guide-video';
@@ -75,8 +76,7 @@ function Stat({ q, title, v, sub, link, bad }: { q: string; title: string; v: nu
 function SplitCard({ tz, admin, refresh }: { tz: string; admin: boolean; refresh: number }) {
   const [range, setRange] = useState<Range>(() => presetRange('today', tz));
   const [dept, setDept] = useState('');
-  const emps = useData<{ department: string | null }[]>(admin ? '/v1/employees' : null);
-  const depts = [...new Set((emps.data ?? []).map((e) => e.department).filter((x): x is string => !!x))].sort();
+  const depts = useDepartments(admin) ?? [];
   const prod = useData<Prod>(`/v1/reports/productivity?from=${range.from}&to=${range.to}${dept ? `&department=${encodeURIComponent(dept)}` : ''}`);
   useRefresh(refresh, prod.reload);
   return (
