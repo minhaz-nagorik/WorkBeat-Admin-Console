@@ -34,7 +34,9 @@ export async function middleware(req: NextRequest) {
 
   const isPublic = PUBLIC.some((p) => pathname === p || pathname.startsWith(p + '/'));
   if (!isPublic && !req.cookies.has('wb_session')) {
-    const url = new URL('/sign-in', req.url);
+    // Behind the proxy req.url holds the bind address (127.0.0.1:3001), so build from what the browser asked for.
+    const proto = req.headers.get('x-forwarded-proto')?.split(',')[0].trim() || req.nextUrl.protocol.replace(':', '');
+    const url = new URL('/sign-in', `${proto}://${req.headers.get('host') ?? req.nextUrl.host}`);
     if (pathname !== '/') url.searchParams.set('next', pathname + search);
     return NextResponse.redirect(url);
   }
