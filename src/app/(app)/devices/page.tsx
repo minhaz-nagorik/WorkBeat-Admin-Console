@@ -23,7 +23,7 @@ function Devices() {
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
-  const f = { status: sp.get('status') ?? '', badge: sp.get('badge') ?? '', os: sp.get('os') ?? '', employee_id: sp.get('employee_id') ?? '' };
+  const f = { status: sp.get('status') ?? '', badge: sp.get('badge') ?? '', os: sp.get('os') ?? '', employee_id: sp.get('employee_id') ?? '', version: sp.get('version') ?? '' };
 
   const api = new URLSearchParams();
   if (f.status && !BROWSER_ONLY.includes(f.status)) api.set('status', f.status);
@@ -37,12 +37,18 @@ function Devices() {
 
   const rows = (s.data ?? [])
     .filter((d) => f.status === 'attention' ? attention(d) : f.status === 'healthy' ? !attention(d) : true)
+    .filter((d) => !f.version || d.agent_version === f.version)
     .sort((a, b) => Number(ended(a)) - Number(ended(b)));
   const L = useList(rows, (d) => [d.hostname, d.employee.name, d.agent_version].join(' '));
+
+  // The list comes back filtered by OS, so these are the chosen OS's versions only.
+  const versions = [...new Set((s.data ?? []).map((d) => d.agent_version).filter(Boolean))]
+    .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
 
   function set(k: keyof typeof f, v: string) {
     const q = new URLSearchParams(sp);
     if (v) q.set(k, v); else q.delete(k);
+    if (k === 'os') q.delete('version'); // versions differ per OS
     router.replace(`${pathname}${q.size ? `?${q}` : ''}`);
   }
   const lastSeen = (d: Device) => {
@@ -76,6 +82,12 @@ function Devices() {
               <option value="">Windows and Mac</option>
               {options('os').map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
+            {f.os && (
+              <select aria-label="Agent version" value={f.version} onChange={(e) => set('version', e.target.value)}>
+                <option value="">All versions</option>
+                {versions.map((v) => <option key={v} value={v}>{v}</option>)}
+              </select>
+            )}
             <select aria-label="Employee" value={f.employee_id} onChange={(e) => set('employee_id', e.target.value)}>
               <option value="">All employees</option>
               {[...people.current].sort((a, b) => a[1].localeCompare(b[1])).map(([id, n]) => <option key={id} value={id}>{n}</option>)}
