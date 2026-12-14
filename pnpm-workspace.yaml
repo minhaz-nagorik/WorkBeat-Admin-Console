@@ -1,2 +1,6 @@
 allowBuilds:
   sharp: true
+
+# GHSA-2464-fhr4-w9xw (CVE-2026-96889): Image Optimization RCE in sharp < 0.35.5. next 15.5.x still accepts ^0.34.3.
+overrides:
+  sharp: ">=0.35.5"
